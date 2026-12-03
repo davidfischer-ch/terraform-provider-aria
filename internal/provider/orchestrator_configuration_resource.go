@@ -7,14 +7,18 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 )
 
 // Ensure provider defined types fully satisfy framework interfaces.
 var _ resource.Resource = &OrchestratorConfigurationResource{}
 var _ resource.ResourceWithImportState = &OrchestratorConfigurationResource{}
+var _ resource.ResourceWithModifyPlan = &OrchestratorConfigurationResource{}
 
 func NewOrchestratorConfigurationResource() resource.Resource {
 	return &OrchestratorConfigurationResource{}
@@ -49,6 +53,58 @@ func (self *OrchestratorConfigurationResource) Configure(
 	self.client = GetResourceClient(ctx, req, resp)
 }
 
+// ModifyPlan proposes an update when the configured secure strings are not the ones last written.
+//
+// Write-only secure strings never differ in the plan: mark the attributes an update changes as
+// unknown instead.
+func (self *OrchestratorConfigurationResource) ModifyPlan(
+	ctx context.Context,
+	req resource.ModifyPlanRequest,
+	resp *resource.ModifyPlanResponse,
+) {
+	// Nothing to do on create (everything is unknown) and on destroy.
+	if req.State.Raw.IsNull() || req.Plan.Raw.IsNull() {
+		return
+	}
+
+	changed := true
+
+	// A value not known yet (computed from something not yet applied) will change
+	if req.Config.Raw.IsFullyKnown() {
+		configurationToAPI, diags := self.toAPI(ctx, req.Plan, req.Config)
+		resp.Diagnostics.Append(diags...)
+
+		var checksums types.Map
+		resp.Diagnostics.Append(
+			req.State.GetAttribute(ctx, path.Root("secure_string_checksums"), &checksums)...,
+		)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+
+		changed, diags = SecureStringsChanged(
+			ctx,
+			configurationToAPI.SecureStringChecksums(),
+			checksums,
+		)
+		resp.Diagnostics.Append(diags...)
+	}
+	if resp.Diagnostics.HasError() || !changed {
+		return
+	}
+
+	resp.Diagnostics.Append(
+		resp.Plan.SetAttribute(
+			ctx,
+			path.Root("secure_string_checksums"),
+			types.MapUnknown(types.StringType),
+		)...,
+	)
+	resp.Diagnostics.Append(
+		resp.Plan.SetAttribute(ctx, path.Root("version_id"), types.StringUnknown())...,
+	)
+}
+
 func (self *OrchestratorConfigurationResource) Create(
 	ctx context.Context,
 	req resource.CreateRequest,
@@ -61,7 +117,7 @@ func (self *OrchestratorConfigurationResource) Create(
 		return
 	}
 
-	configurationToAPI, diags := configuration.ToAPI(ctx)
+	configurationToAPI, diags := self.toAPI(ctx, req.Plan, req.Config)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -80,6 +136,7 @@ func (self *OrchestratorConfigurationResource) Create(
 
 	// Save configuration into Terraform state
 	resp.Diagnostics.Append(configuration.FromAPI(ctx, configurationFromAPI, response)...)
+	resp.Diagnostics.Append(configuration.setSecureStringChecksums(ctx, configurationToAPI)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &configuration)...)
 	tflog.Debug(ctx, fmt.Sprintf("Created %s successfully", configuration.String()))
 }
@@ -108,6 +165,16 @@ func (self *OrchestratorConfigurationResource) Read(
 		return
 	}
 
+	// Modified outside of Terraform: drop the checksums, which makes the next plan overwrite the
+	// configuration.
+	versionId := response.Header().Get("x-vro-changeset-sha")
+	if OrchestratorConfigurationModifiedOutside(configuration.VersionId, versionId) {
+		tflog.Warn(ctx, fmt.Sprintf(
+			"%s was modified outside of Terraform (version_id %s, expected %s)",
+			configuration.String(), versionId, configuration.VersionId.ValueString()))
+		configuration.SecureStringChecksums = types.MapNull(types.StringType)
+	}
+
 	// Save updated configuration into Terraform state
 	resp.Diagnostics.Append(configuration.FromAPI(ctx, configurationFromAPI, response)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &configuration)...)
@@ -132,7 +199,7 @@ func (self *OrchestratorConfigurationResource) Update(
 		return
 	}
 
-	configurationToAPI, diags := configuration.ToAPI(ctx)
+	configurationToAPI, diags := self.toAPI(ctx, req.Plan, req.Config)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -154,6 +221,7 @@ func (self *OrchestratorConfigurationResource) Update(
 
 	// Save updated configuration into Terraform state
 	resp.Diagnostics.Append(configuration.FromAPI(ctx, configurationToAPI, response)...)
+	resp.Diagnostics.Append(configuration.setSecureStringChecksums(ctx, configurationToAPI)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &configuration)...)
 	tflog.Debug(ctx, fmt.Sprintf("Updated %s successfully", configuration.String()))
 }
@@ -177,4 +245,25 @@ func (self *OrchestratorConfigurationResource) ImportState(
 	resp *resource.ImportStateResponse,
 ) {
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
+}
+
+// toAPI returns the configuration to write.
+//
+// The plan holds the write-only secure strings as null: take the attributes from the configuration
+// and the rest from the plan (defaults, values computed by Terraform).
+func (self *OrchestratorConfigurationResource) toAPI(
+	ctx context.Context,
+	plan tfsdk.Plan,
+	config tfsdk.Config,
+) (OrchestratorConfigurationAPIModel, diag.Diagnostics) {
+	var configuration, fromConfig OrchestratorConfigurationModel
+	diags := plan.Get(ctx, &configuration)
+	diags.Append(config.Get(ctx, &fromConfig)...)
+	if diags.HasError() {
+		return OrchestratorConfigurationAPIModel{}, diags
+	}
+	configuration.Attributes = fromConfig.Attributes
+	configurationToAPI, someDiags := configuration.ToAPI(ctx)
+	diags.Append(someDiags...)
+	return configurationToAPI, diags
 }

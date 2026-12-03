@@ -113,8 +113,7 @@ Read-Only:
 
 Read-Only:
 
-- `is_plain_text` (Boolean) Plain text?
-- `value` (String, Sensitive) Value
+- `value` (String, Sensitive) Value, always null: the platform returns it encrypted.
 
 
 <a id="nestedatt--attributes--value--array--elements--string"></a>
@@ -157,8 +156,7 @@ Read-Only:
 
 Read-Only:
 
-- `is_plain_text` (Boolean) Plain text?
-- `value` (String, Sensitive) Value
+- `value` (String, Sensitive) Value, always null: the platform returns it encrypted.
 
 
 <a id="nestedatt--attributes--value--string"></a>

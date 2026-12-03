@@ -10,8 +10,7 @@ import (
 
 // OrchestratorConfigurationSecureStringModel describes the resource data model.
 type OrchestratorConfigurationSecureStringModel struct {
-	Value       types.String `tfsdk:"value"`
-	IsPlainText types.Bool   `tfsdk:"is_plain_text"`
+	Value types.String `tfsdk:"value"`
 }
 
 // OrchestratorConfigurationSecureStringAPIModel describes the resource API model.
@@ -20,17 +19,16 @@ type OrchestratorConfigurationSecureStringAPIModel struct {
 	IsPlainText bool   `json:"isPlainText"`
 }
 
-func (self *OrchestratorConfigurationSecureStringModel) FromAPI(
-	raw OrchestratorConfigurationSecureStringAPIModel,
-) {
-	self.Value = types.StringValue(raw.Value)
-	self.IsPlainText = types.BoolValue(raw.IsPlainText)
+// FromAPI keeps nothing of what the platform returns: its encrypted form of the value.
+func (self *OrchestratorConfigurationSecureStringModel) FromAPI() {
+	self.Value = types.StringNull()
 }
 
+// ToAPI sends the value in plain text, the platform encrypts it.
 func (self OrchestratorConfigurationSecureStringModel) ToAPI() OrchestratorConfigurationSecureStringAPIModel {
 	return OrchestratorConfigurationSecureStringAPIModel{
 		Value:       self.Value.ValueString(),
-		IsPlainText: self.IsPlainText.ValueBool(),
+		IsPlainText: true,
 	}
 }
 
@@ -39,7 +37,6 @@ func (self OrchestratorConfigurationSecureStringModel) ToAPI() OrchestratorConfi
 // Used to convert structure to a types.Object.
 func (self OrchestratorConfigurationSecureStringModel) AttributeTypes() map[string]attr.Type {
 	return map[string]attr.Type{
-		"value":         types.StringType,
-		"is_plain_text": types.BoolType,
+		"value": types.StringType,
 	}
 }
