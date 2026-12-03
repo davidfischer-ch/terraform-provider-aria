@@ -57,8 +57,8 @@ func CheckDiagnostics(
 
 	if len(errors) > 0 {
 		t.Errorf("Diagnostics contains unexpected errors.")
-		for counter, error := range errors {
-			t.Errorf("Diagnostic Error %d - %s", counter+1, error.Detail())
+		for counter, diagnostic := range errors {
+			t.Errorf("Diagnostic Error %d - %s", counter+1, diagnostic.Detail())
 		}
 	}
 }
