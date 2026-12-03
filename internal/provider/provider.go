@@ -360,6 +360,7 @@ func (self *AriaProvider) Resources(ctx context.Context) []func() resource.Resou
 		NewABXConstantResource,
 		NewABXSensitiveConstantResource,
 		NewCatalogItemIconResource,
+		NewCatalogSourceImportResource,
 		NewCatalogSourceResource,
 		NewCloudTemplateV1Resource,
 		NewCustomFormResource,
