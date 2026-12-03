@@ -479,10 +479,12 @@ func (self AriaClient) HandleAPIResponse(
 // Sensitive JSON keys whose values must be redacted in logs.
 var sensitiveJSONKeys = map[string]bool{
 	"access_token":      true,
+	"password":          true,
 	"refresh_token":     true,
 	"refreshToken":      true,
 	"systemCredentials": true,
 	"token":             true,
+	"value":             true,
 }
 
 // redactSensitiveKeys walks a JSON structure and replaces sensitive values with "<REDACTED>".
