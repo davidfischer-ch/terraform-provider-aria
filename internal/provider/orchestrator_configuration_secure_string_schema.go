@@ -4,6 +4,8 @@
 package provider
 
 import (
+	"strings"
+
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 )
 
@@ -14,13 +16,13 @@ func OrchestratorConfigurationSecureStringSchema() schema.SingleNestedAttribute 
 		Optional:            true,
 		Attributes: map[string]schema.Attribute{
 			"value": schema.StringAttribute{
-				MarkdownDescription: "Value",
-				Required:            true,
-				Sensitive:           true,
-			},
-			"is_plain_text": schema.BoolAttribute{
-				MarkdownDescription: "Plain text?",
-				Required:            true,
+				MarkdownDescription: strings.Join([]string{
+					"Value (write-only, never stored in the plan or the state).",
+					"Changing it updates the configuration, see `secure_string_checksums`.",
+				}, "\n"),
+				Required:  true,
+				Sensitive: true,
+				WriteOnly: true,
 			},
 		},
 	}
@@ -33,13 +35,9 @@ func ComputedOrchestratorConfigurationSecureStringSchema() schema.SingleNestedAt
 		Computed:            true,
 		Attributes: map[string]schema.Attribute{
 			"value": schema.StringAttribute{
-				MarkdownDescription: "Value",
+				MarkdownDescription: "Value, always null: the platform returns it encrypted.",
 				Computed:            true,
 				Sensitive:           true,
-			},
-			"is_plain_text": schema.BoolAttribute{
-				MarkdownDescription: "Plain text?",
-				Computed:            true,
 			},
 		},
 	}

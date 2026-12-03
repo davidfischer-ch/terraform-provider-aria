@@ -76,7 +76,7 @@ func (self *OrchestratorConfigurationArrayElementModel) FromAPI(
 		self.SecureString = types.ObjectNull(secureVal.AttributeTypes())
 	} else {
 		var someDiags diag.Diagnostics
-		secureVal.FromAPI(*raw.SecureString)
+		secureVal.FromAPI()
 		self.SecureString, someDiags = types.ObjectValueFrom(
 			ctx, secureVal.AttributeTypes(), secureVal,
 		)

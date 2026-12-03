@@ -4,16 +4,25 @@ page_title: "aria_orchestrator_configuration Resource - aria"
 subcategory: ""
 description: |-
   Orchestrator configuration resource
+  The platform never discloses a secure string, and Terraform does not store it either (write-only attribute, requires Terraform 1.11 or later).
+  The provider detects a changed secure string through secure_string_checksums, and a configuration modified outside of Terraform through version_id: in both cases the next plan proposes to overwrite the configuration with yours.
 ---
 
 # aria_orchestrator_configuration (Resource)
 
 Orchestrator configuration resource
+The platform never discloses a secure string, and Terraform does not store it either (write-only attribute, requires Terraform 1.11 or later).
+The provider detects a changed secure string through `secure_string_checksums`, and a configuration modified outside of Terraform through `version_id`: in both cases the next plan proposes to overwrite the configuration with yours.
 
 ## Example Usage
 
 ```terraform
 # main.tf
+
+variable "some_password" {
+  type      = string
+  sensitive = true
+}
 
 resource "aria_orchestrator_category" "my_company" {
   name      = "MyCompany"
@@ -99,21 +108,18 @@ resource "aria_orchestrator_configuration" "Dummy" {
           ]
         }
       }
-    }
-    /*
-    This is not yet well handled (mutated by the platform), we have to find a pattern for this.
-    We cannot (?) expose 1-1 the API to make it declarative, we have to tackle this challenge.
+    },
     {
       name        = "someSecureString"
       description = "Some secure string value"
       type        = "SecureString"
       value = {
         secure_string = {
-          value         = "test" -> "A.....Z", changing everytime ...
-          is_plain_text = true -> false
+          # Write-only, Terraform never stores it. Changing it updates the configuration.
+          value = var.some_password
         }
       }
-    }*/
+    }
   ]
 
   # If required...
@@ -139,6 +145,9 @@ resource "aria_orchestrator_configuration" "Dummy" {
 ### Read-Only
 
 - `id` (String) Identifier
+- `secure_string_checksums` (Map of String) SHA-256 of each secure string last written by Terraform, managed by the provider. Keyed by attribute name, followed by the element's index for an array's element (e.g. `passwords[1]`).
+A different checksum, or none (resource imported, configuration modified outside of Terraform) plans an update of the configuration.
+Beware that the checksum of a short or guessable value can be brute-forced.
 - `version_id` (String) Configuration's latest changeset identifier
 
 <a id="nestedatt--attributes"></a>
@@ -211,8 +220,8 @@ Required:
 
 Required:
 
-- `is_plain_text` (Boolean) Plain text?
-- `value` (String, Sensitive) Value
+- `value` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Value (write-only, never stored in the plan or the state).
+Changing it updates the configuration, see `secure_string_checksums`.
 
 
 <a id="nestedatt--attributes--value--array--elements--string"></a>
@@ -255,8 +264,8 @@ Required:
 
 Required:
 
-- `is_plain_text` (Boolean) Plain text?
-- `value` (String, Sensitive) Value
+- `value` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Value (write-only, never stored in the plan or the state).
+Changing it updates the configuration, see `secure_string_checksums`.
 
 
 <a id="nestedatt--attributes--value--string"></a>

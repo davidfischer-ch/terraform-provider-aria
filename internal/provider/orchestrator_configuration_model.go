@@ -6,6 +6,7 @@ package provider
 import (
 	"context"
 	"fmt"
+	"maps"
 
 	"github.com/go-resty/resty/v2"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -30,6 +31,9 @@ type OrchestratorConfigurationModel struct {
 	OrchestratorConfigurationDataSourceModel
 
 	ForceDelete types.Bool `tfsdk:"force_delete"`
+
+	// Of type String
+	SecureStringChecksums types.Map `tfsdk:"secure_string_checksums"`
 }
 
 // OrchestratorConfigurationAPIModel describes the resource API model.
@@ -145,4 +149,72 @@ func (self OrchestratorConfigurationDataSourceModel) ToAPI(
 		Version:     self.Version.ValueString(),
 		Attributes:  attributesRaw,
 	}, diags
+}
+
+// SecureStringChecksums returns the SHA-256 of each secure string to write, keyed by attribute
+// name, and by attribute name followed by the element's index for an array's element
+// (e.g. `passwords[1]`).
+func (self OrchestratorConfigurationAPIModel) SecureStringChecksums() map[string]string {
+	checksums := map[string]string{}
+	for _, attribute := range self.Attributes {
+		value := attribute.Value
+		if value.SecureString != nil {
+			checksums[attribute.Name] = SecretValueChecksum(value.SecureString.Value)
+		}
+		if value.Array == nil {
+			continue
+		}
+		for index, element := range value.Array.Elements {
+			if element.SecureString != nil {
+				key := fmt.Sprintf("%s[%d]", attribute.Name, index)
+				checksums[key] = SecretValueChecksum(element.SecureString.Value)
+			}
+		}
+	}
+	return checksums
+}
+
+// SecureStringsChanged returns whether the secure strings to write differ from those last written.
+//
+// No checksums at all (resource imported, configuration modified outside of Terraform) counts as
+// a change when there are secure strings: the platform returns them encrypted only.
+func SecureStringsChanged(
+	ctx context.Context,
+	configChecksums map[string]string,
+	stateChecksums types.Map,
+) (bool, diag.Diagnostics) {
+	if stateChecksums.IsNull() || stateChecksums.IsUnknown() {
+		return len(configChecksums) > 0, nil
+	}
+	written := map[string]string{}
+	diags := stateChecksums.ElementsAs(ctx, &written, false)
+	return !maps.Equal(configChecksums, written), diags
+}
+
+// OrchestratorConfigurationModifiedOutside returns whether the platform's changeset differs from
+// the one stored by the last write of Terraform.
+//
+// An imported resource has no stored changeset, and is never reported as modified.
+func OrchestratorConfigurationModifiedOutside(
+	previousVersionId types.String,
+	currentVersionId string,
+) bool {
+	if previousVersionId.IsNull() || previousVersionId.IsUnknown() {
+		return false
+	}
+	return previousVersionId.ValueString() != currentVersionId
+}
+
+// setSecureStringChecksums stores the checksums of the secure strings just written.
+func (self *OrchestratorConfigurationModel) setSecureStringChecksums(
+	ctx context.Context,
+	written OrchestratorConfigurationAPIModel,
+) diag.Diagnostics {
+	var diags diag.Diagnostics
+	self.SecureStringChecksums, diags = types.MapValueFrom(
+		ctx,
+		types.StringType,
+		written.SecureStringChecksums(),
+	)
+	return diags
 }

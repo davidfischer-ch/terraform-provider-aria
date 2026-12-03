@@ -4,14 +4,26 @@
 package provider
 
 import (
+	"strings"
+
 	dataschema "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/mapplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
 func OrchestratorConfigurationSchema() schema.Schema {
 	return schema.Schema{
-		MarkdownDescription: "Orchestrator configuration resource",
+		MarkdownDescription: strings.Join([]string{
+			"Orchestrator configuration resource",
+			"The platform never discloses a secure string, and Terraform does not store it " +
+				"either (write-only attribute, requires Terraform 1.11 or later).",
+			"The provider detects a changed secure string through `secure_string_checksums`, and " +
+				"a configuration modified outside of Terraform through `version_id`: in both " +
+				"cases the next plan proposes to overwrite the configuration with yours.",
+		}, "\n"),
 		Attributes: map[string]schema.Attribute{
 			"id": ComputedIdentifierSchema(""),
 			"name": schema.StringAttribute{
@@ -41,6 +53,21 @@ func OrchestratorConfigurationSchema() schema.Schema {
 				Computed:            true,
 				Optional:            true,
 				Default:             booldefault.StaticBool(false),
+			},
+			"secure_string_checksums": schema.MapAttribute{
+				MarkdownDescription: strings.Join([]string{
+					"SHA-256 of each secure string last written by Terraform, managed by the " +
+						"provider. Keyed by attribute name, followed by the element's index for " +
+						"an array's element (e.g. `passwords[1]`).",
+					"A different checksum, or none (resource imported, configuration modified " +
+						"outside of Terraform) plans an update of the configuration.",
+					"Beware that the checksum of a short or guessable value can be brute-forced.",
+				}, "\n"),
+				ElementType: types.StringType,
+				Computed:    true,
+				PlanModifiers: []planmodifier.Map{
+					mapplanmodifier.UseNonNullStateForUnknown(),
+				},
 			},
 		},
 	}
