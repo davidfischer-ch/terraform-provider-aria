@@ -358,6 +358,14 @@ func (r *CleanupRunner) CloudTemplates() {
 	)
 }
 
+// TerraformVersions deletes Terraform versions whose description starts with TestPrefix. The
+// description identifies them: a version has to be a real release and cannot carry the prefix.
+func (r *CleanupRunner) TerraformVersions() {
+	r.applyCleanups(
+		r.contentCleanupsByPrefix(TERRAFORM_VERSIONS_PATH, "description"),
+	)
+}
+
 // Projects deletes projects whose name starts with TestPrefix.
 func (r *CleanupRunner) Projects() {
 	r.applyCleanups(

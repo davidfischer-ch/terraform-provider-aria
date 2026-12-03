@@ -6,6 +6,7 @@ package provider
 const ABX_API_VERSION = "2019-09-12"
 const BLUEPRINT_API_VERSION = "2019-09-12"
 const CATALOG_API_VERSION = "2020-08-25"
+const DEPLOYMENT_API_VERSION = ""
 const EVENT_BROKER_API_VERSION = "" // 7.6 ?? https://developer.vmware.com/apis/576/#api
 const FORM_API_VERSION = "1.0"
 const IAAS_API_VERSION = "2021-07-15"

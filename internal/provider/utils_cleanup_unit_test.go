@@ -328,6 +328,39 @@ func TestVROCleanupsByPrefixUsesCorrectAttribute(t *testing.T) {
 	CheckEqual(t, entries[0].deletePath, "vco/api/actions/act-1")
 }
 
+// ---- TerraformVersions ----------------------------------------------------------------------------
+
+func TestTerraformVersionsMatchesOnDescription(t *testing.T) {
+	var rl requestLog
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rl.record(r)
+		if r.Method == http.MethodGet {
+			writeJSON(w, contentListBody(
+				map[string]any{
+					"id": "tv-1", "version": "0.12.31", "description": "ARIA_PROVIDER_TEST_TERRAFORM_VERSION",
+				},
+				map[string]any{
+					"id": "tv-2", "version": "1.9.8", "description": "Terraform version 1.9.8",
+				},
+			))
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer srv.Close()
+
+	runner, _ := newTestRunner(t, srv, false)
+	runner.TerraformVersions()
+
+	// A version named after a release is no reason to delete it, only its description is.
+	if !rl.hasDelete("/blueprint/api/blueprint-integrations/terraform/versions/tv-1") {
+		t.Error("expected tv-1 to be deleted")
+	}
+	if rl.hasDelete("/blueprint/api/blueprint-integrations/terraform/versions/tv-2") {
+		t.Error("tv-2 must not be deleted")
+	}
+}
+
 // ---- contentCleanupsByPrefix --------------------------------------------------------------------
 
 func TestContentCleanupsByPrefixFiltersCorrectly(t *testing.T) {
