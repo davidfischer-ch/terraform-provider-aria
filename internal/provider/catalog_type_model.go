@@ -48,3 +48,22 @@ func (self *CatalogTypeModel) FromAPI(raw CatalogTypeAPIModel) {
 	self.CreatedBy = types.StringValue(raw.CreatedBy)
 	self.IconId = types.StringValue(raw.IconId)
 }
+
+// CatalogTypeEntryModel describes a catalog type as listed by the data source.
+type CatalogTypeEntryModel struct {
+	Id        string `tfsdk:"id"`
+	Name      string `tfsdk:"name"`
+	BaseURI   string `tfsdk:"base_uri"`
+	CreatedAt string `tfsdk:"created_at"`
+	CreatedBy string `tfsdk:"created_by"`
+	IconId    string `tfsdk:"icon_id"`
+}
+
+// CatalogTypesDataSourceModel describes the data source data model.
+type CatalogTypesDataSourceModel struct {
+	Items []CatalogTypeEntryModel `tfsdk:"items"`
+}
+
+func CatalogTypeEntryFromAPI(raw CatalogTypeAPIModel) CatalogTypeEntryModel {
+	return CatalogTypeEntryModel(raw)
+}

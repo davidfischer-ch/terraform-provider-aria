@@ -479,10 +479,12 @@ func (self AriaClient) HandleAPIResponse(
 // Sensitive JSON keys whose values must be redacted in logs.
 var sensitiveJSONKeys = map[string]bool{
 	"access_token":      true,
+	"password":          true,
 	"refresh_token":     true,
 	"refreshToken":      true,
 	"systemCredentials": true,
 	"token":             true,
+	"value":             true,
 }
 
 // redactSensitiveKeys walks a JSON structure and replaces sensitive values with "<REDACTED>".
@@ -576,47 +578,59 @@ func (self AriaClient) GetIdFromLocation(response *resty.Response) (string, erro
 	return parts[len(parts)-1], nil
 }
 
-func (self AriaClient) GetVersionFromPath(path string) string {
+// Return the API version to request for path, and whether the service serving path is known.
+func (self AriaClient) LookupVersionFromPath(path string) (string, bool) {
 	// TODO Take first element of path before /, then map it (faster)
 	if strings.HasPrefix(path, "abx") {
-		return ABX_API_VERSION
+		return ABX_API_VERSION, true
 	}
 	if strings.HasPrefix(path, "blueprint") {
-		return BLUEPRINT_API_VERSION
+		return BLUEPRINT_API_VERSION, true
 	}
 	if strings.HasPrefix(path, "catalog") {
-		return CATALOG_API_VERSION
+		return CATALOG_API_VERSION, true
+	}
+	if strings.HasPrefix(path, "deployment") {
+		return DEPLOYMENT_API_VERSION, true
 	}
 	if strings.HasPrefix(path, "event-broker") {
-		return EVENT_BROKER_API_VERSION
+		return EVENT_BROKER_API_VERSION, true
 	}
 	if strings.HasPrefix(path, "form-service") {
-		return FORM_API_VERSION
+		return FORM_API_VERSION, true
 	}
 	if strings.HasPrefix(path, "iaas") {
-		return IAAS_API_VERSION
+		return IAAS_API_VERSION, true
 	}
 	if strings.HasPrefix(path, "icon") {
-		return ICON_API_VERSION
+		return ICON_API_VERSION, true
 	}
 	if strings.HasPrefix(path, "platform") {
-		return PLATFORM_API_VERSION
+		return PLATFORM_API_VERSION, true
 	}
 	if strings.HasPrefix(path, "policy") {
-		return POLICY_API_VERSION
+		return POLICY_API_VERSION, true
 	}
 	if strings.HasPrefix(path, "project-service") {
-		return PROJECT_API_VERSION
+		return PROJECT_API_VERSION, true
 	}
 	if strings.HasPrefix(path, "properties") {
-		return BLUEPRINT_API_VERSION
+		return BLUEPRINT_API_VERSION, true
 	}
 	if strings.HasPrefix(path, "vco") {
-		return ORCHESTRATOR_API_VERSION
+		return ORCHESTRATOR_API_VERSION, true
 	}
 	if strings.HasPrefix(path, "vro") {
-		return ORCHESTRATOR_GATEWAY_API_VERSION
+		return ORCHESTRATOR_GATEWAY_API_VERSION, true
 	}
-	// Panic is intentional: this is a programming bug, not a runtime error.
-	panic(fmt.Sprintf("GetVersionFromPath Not Implemented for path %s", path))
+	return "", false
+}
+
+func (self AriaClient) GetVersionFromPath(path string) string {
+	version, found := self.LookupVersionFromPath(path)
+	if !found {
+		// Panic is intentional: this is a programming bug, not a runtime error.
+		panic(fmt.Sprintf("GetVersionFromPath Not Implemented for path %s", path))
+	}
+	return version
 }

@@ -360,6 +360,7 @@ func (self *AriaProvider) Resources(ctx context.Context) []func() resource.Resou
 		NewABXConstantResource,
 		NewABXSensitiveConstantResource,
 		NewCatalogItemIconResource,
+		NewCatalogSourceImportResource,
 		NewCatalogSourceResource,
 		NewCloudTemplateV1Resource,
 		NewCustomFormResource,
@@ -377,19 +378,28 @@ func (self *AriaProvider) Resources(ctx context.Context) []func() resource.Resou
 		NewProjectResource,
 		NewPropertyGroupResource,
 		NewResourceActionResource,
+		NewSecretResource,
 		NewSubscriptionResource,
 		NewTagResource,
+		NewTerraformVersionResource,
 	}
 }
 
 func (self *AriaProvider) DataSources(ctx context.Context) []func() datasource.DataSource {
 	return []func() datasource.DataSource{
+		NewAPIListDataSource,
 		NewCatalogItemDataSource,
 		NewCatalogTypeDataSource,
+		NewCatalogTypesDataSource,
+		NewDeploymentResourceTypesDataSource,
+		NewFabricNetworksDataSource,
+		NewFlavorProfileDataSource,
 		NewIconDataSource,
 		NewIntegrationDataSource,
 		NewOrchestratorConfigurationDataSource,
 		NewSecretDataSource,
+		NewStorageProfilesDataSource,
+		NewTerraformVersionsDataSource,
 	}
 }
 
