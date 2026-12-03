@@ -81,7 +81,7 @@ func (self *CatalogSourceResource) Create(
 	tflog.Debug(ctx, fmt.Sprintf("Created %s successfully", source.String()))
 
 	// Optionally wait imported then save updated catalog source into Terraform state
-	resp.Diagnostics.Append(self.WaitImported(ctx, &source)...)
+	resp.Diagnostics.Append(WaitCatalogSourceImported(ctx, self.client, &source)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &source)...)
 	tflog.Debug(ctx, fmt.Sprintf("Updated (post-import) %s successfully", source.String()))
 }
@@ -146,7 +146,7 @@ func (self *CatalogSourceResource) Update(
 	tflog.Debug(ctx, fmt.Sprintf("Updated %s successfully", source.String()))
 
 	// Optionally wait imported then save updated catalog source into Terraform state
-	resp.Diagnostics.Append(self.WaitImported(ctx, &source)...)
+	resp.Diagnostics.Append(WaitCatalogSourceImported(ctx, self.client, &source)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &source)...)
 	tflog.Debug(ctx, fmt.Sprintf("Updated (post-import) %s successfully", source.String()))
 }
@@ -166,8 +166,11 @@ func (self *CatalogSourceResource) Delete(
 
 // -------------------------------------------------------------------------------------------------
 
-func (self *CatalogSourceResource) WaitImported(
+// WaitCatalogSourceImported waits for the import of source to complete, when its wait_imported is
+// set.
+func WaitCatalogSourceImported(
 	ctx context.Context,
+	client *AriaClient,
 	source *CatalogSourceModel,
 ) diag.Diagnostics {
 
@@ -189,7 +192,7 @@ func (self *CatalogSourceResource) WaitImported(
 			fmt.Sprintf("Poll %d of %d - Check %s is imported...", attempt+1, maxAttempts, name))
 
 		var sourceFromAPI CatalogSourceAPIModel
-		found, _, someDiags := self.client.ReadIt(source, &sourceFromAPI)
+		found, _, someDiags := client.ReadIt(source, &sourceFromAPI)
 		diags.Append(someDiags...)
 		if !found {
 			diags.AddError(
@@ -220,8 +223,8 @@ func (self *CatalogSourceResource) WaitImported(
 			// Refresh and continue polling but only if there is no error (conversion, ...)
 			if !diags.HasError() {
 				path := source.UpdatePath()
-				response, err := self.client.R(path).SetBody(sourceToAPI).Post(path)
-				err = self.client.HandleAPIResponse(response, err, []int{201})
+				response, err := client.R(path).SetBody(sourceToAPI).Post(path)
+				err = client.HandleAPIResponse(response, err, []int{201})
 				if err == nil {
 					continue // Continue polling
 				}

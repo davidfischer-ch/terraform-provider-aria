@@ -5,7 +5,10 @@ package provider
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
+
+	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
 func unmarshalOrFail[T any](t *testing.T, data []byte) T {
@@ -78,12 +81,32 @@ func TestRedactSensitiveKeys_Array(t *testing.T) {
 	assertString(t, assertMap(t, data[1])["token"], "<REDACTED>")
 }
 
+// The write-only values of aria_terraform_version and aria_secret stay out of the logged bodies.
+func TestRedactSensitiveKeys_WriteOnlyValues(t *testing.T) {
+	version := TerraformVersionModel{Version: types.StringValue("1.9.8")}
+	bodies := map[string]any{
+		"password": version.ToAPI(types.StringValue("s3cr3t")),
+		"value":    SecretWriteAPIModel{Name: "secret", Value: "s3cr3t"},
+	}
+	for key, body := range bodies {
+		raw, err := json.Marshal(body)
+		if err != nil {
+			t.Fatalf("json.Marshal failed: %v", err)
+		}
+		result := redactJSON(raw)
+		if strings.Contains(string(result), "s3cr3t") {
+			t.Errorf("redacted body = %s, want no clear %s", result, key)
+		}
+		assertString(t, unmarshalOrFail[map[string]any](t, result)[key], "<REDACTED>")
+	}
+}
+
 func TestRedactSensitiveKeys_NoSensitiveFields(t *testing.T) {
-	input := []byte(`{"name":"test","value":"safe"}`)
+	input := []byte(`{"name":"test","description":"safe"}`)
 	result := redactJSON(input)
 	data := unmarshalOrFail[map[string]any](t, result)
 	assertString(t, data["name"], "test")
-	assertString(t, data["value"], "safe")
+	assertString(t, data["description"], "safe")
 }
 
 func TestRedactJSON_InvalidJSON(t *testing.T) {

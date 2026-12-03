@@ -310,6 +310,13 @@ func (r *CleanupRunner) ABXConstants() {
 	)
 }
 
+// Secrets deletes platform secrets whose name starts with TestPrefix.
+func (r *CleanupRunner) Secrets() {
+	r.applyCleanups(
+		r.contentCleanupsByPrefix("platform/api/secrets", "name"),
+	)
+}
+
 // Tags deletes iaas tags whose key starts with TestPrefix.
 // When Force is true, ?ignoreUsage=true is appended to delete tags even if still in use.
 func (r *CleanupRunner) Tags() {
@@ -348,6 +355,14 @@ func (r *CleanupRunner) Subscriptions() {
 func (r *CleanupRunner) CloudTemplates() {
 	r.applyCleanups(
 		r.contentCleanupsByPrefix("blueprint/api/blueprints", "name"),
+	)
+}
+
+// TerraformVersions deletes Terraform versions whose description starts with TestPrefix. The
+// description identifies them: a version has to be a real release and cannot carry the prefix.
+func (r *CleanupRunner) TerraformVersions() {
+	r.applyCleanups(
+		r.contentCleanupsByPrefix(TERRAFORM_VERSIONS_PATH, "description"),
 	)
 }
 

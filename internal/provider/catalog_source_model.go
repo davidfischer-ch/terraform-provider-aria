@@ -197,9 +197,9 @@ func (self CatalogSourceModel) QualifyErrors(
 
 	diags.Append(self.LastImportErrors.ElementsAs(ctx, &errors, false)...)
 
-	for _, error := range errors {
+	for _, importError := range errors {
 		// Next integration's refresh process may fix this issue
-		if strings.Contains(error, "Error downloading catalog item") {
+		if strings.Contains(importError, "Error downloading catalog item") {
 			return true, errors, diags
 		}
 	}
