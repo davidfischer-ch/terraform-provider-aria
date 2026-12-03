@@ -165,16 +165,6 @@ func (self *OrchestratorConfigurationResource) Read(
 		return
 	}
 
-	// Modified outside of Terraform: drop the checksums, which makes the next plan overwrite the
-	// configuration.
-	versionId := response.Header().Get("x-vro-changeset-sha")
-	if OrchestratorConfigurationModifiedOutside(configuration.VersionId, versionId) {
-		tflog.Warn(ctx, fmt.Sprintf(
-			"%s was modified outside of Terraform (version_id %s, expected %s)",
-			configuration.String(), versionId, configuration.VersionId.ValueString()))
-		configuration.SecureStringChecksums = types.MapNull(types.StringType)
-	}
-
 	// Save updated configuration into Terraform state
 	resp.Diagnostics.Append(configuration.FromAPI(ctx, configurationFromAPI, response)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &configuration)...)

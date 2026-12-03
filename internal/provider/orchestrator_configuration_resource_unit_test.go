@@ -165,11 +165,15 @@ func checkNoDiags(t *testing.T, diags interface{ HasError() bool }) {
 	}
 }
 
-// fakeVRO serves one configuration, as the platform does: secure strings come back encrypted.
+// fakeVRO serves one configuration, as the platform does: secure strings come back encrypted, and
+// the changeset changes with the version only.
 type fakeVRO struct {
-	stored    OrchestratorConfigurationAPIModel
-	versionId string
-	written   []OrchestratorConfigurationAPIModel
+	stored  OrchestratorConfigurationAPIModel
+	written []OrchestratorConfigurationAPIModel
+}
+
+func (self *fakeVRO) changeset() string {
+	return "sha-" + self.stored.Version
 }
 
 func (self *fakeVRO) serve(t *testing.T) *httptest.Server {
@@ -182,19 +186,17 @@ func (self *fakeVRO) serve(t *testing.T) *httptest.Server {
 			raw.Id = "cfg-1"
 			self.written = append(self.written, raw)
 			self.stored = raw
-			self.versionId = "sha-created"
-			w.Header().Set("x-vro-changeset-sha", self.versionId)
+			w.Header().Set("x-vro-changeset-sha", self.changeset())
 			writeJSONStatus(w, http.StatusCreated, encrypted(self.stored))
 		case r.Method == http.MethodPut && r.URL.Path == "/vco/api/configurations/cfg-1":
 			var raw OrchestratorConfigurationAPIModel
 			_ = json.Unmarshal(body, &raw)
 			self.written = append(self.written, raw)
 			self.stored = raw
-			self.versionId = "sha-updated"
-			w.Header().Set("x-vro-changeset-sha", self.versionId)
+			w.Header().Set("x-vro-changeset-sha", self.changeset())
 			w.WriteHeader(http.StatusNoContent)
 		case r.Method == http.MethodGet && r.URL.Path == "/vco/api/configurations/cfg-1":
-			w.Header().Set("x-vro-changeset-sha", self.versionId)
+			w.Header().Set("x-vro-changeset-sha", self.changeset())
 			writeJSON(w, encrypted(self.stored))
 		default:
 			t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
@@ -407,18 +409,10 @@ func TestSecureStringsChanged(t *testing.T) {
 	check(configurationAPI("q", "a").SecureStringChecksums(), stored, true)
 	check(configurationAPI("p", "b").SecureStringChecksums(), stored, true)
 	check(configurationAPI("p", "a", "b").SecureStringChecksums(), stored, true)
-	// No checksums (import, configuration modified outside of Terraform): cannot be verified
+	// No checksums (import): cannot be verified
 	check(written, types.MapNull(types.StringType), true)
 	// No checksums and no secure strings (state written by an older provider): nothing to write
 	check(map[string]string{}, types.MapNull(types.StringType), false)
-}
-
-func TestOrchestratorConfigurationModifiedOutside(t *testing.T) {
-	versionId := types.StringValue("sha-1")
-	CheckEqual(t, OrchestratorConfigurationModifiedOutside(versionId, "sha-1"), false)
-	CheckEqual(t, OrchestratorConfigurationModifiedOutside(versionId, "sha-2"), true)
-	// Import: nothing stored to compare with
-	CheckEqual(t, OrchestratorConfigurationModifiedOutside(types.StringNull(), "sha-2"), false)
 }
 
 func TestOrchestratorConfigurationSchemaIsValid(t *testing.T) {
@@ -469,9 +463,12 @@ func TestOrchestratorConfigurationResourceSecureStrings(t *testing.T) {
 	state = test.read(state)
 	CheckEqual(t, test.planned(test.plan(state, configurationAPI("q", "a", "b"))), false)
 
-	// Modified outside of Terraform: the next plan overwrites the configuration
-	test.vro.versionId = "sha-somebody-else"
+	// Saved in the Orchestrator client: the version read differs from the configured one, which
+	// plans an update, and the checksums of the secure strings last written stay
+	test.vro.stored.Version = "1.0.1"
 	state = test.read(state)
-	CheckEqual(t, test.checksums(state).IsNull(), true)
-	CheckEqual(t, test.planned(test.plan(state, configurationAPI("q", "a", "b"))), true)
+	var version types.String
+	checkNoDiags(t, state.GetAttribute(t.Context(), path.Root("version"), &version))
+	CheckEqual(t, version.ValueString(), "1.0.1")
+	CheckEqual(t, test.checksums(state).Equal(test.expectedChecksums("q", "a", "b")), true)
 }

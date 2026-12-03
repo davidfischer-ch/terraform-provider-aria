@@ -5,14 +5,16 @@ subcategory: ""
 description: |-
   Orchestrator configuration resource
   The platform never discloses a secure string, and Terraform does not store it either (write-only attribute, requires Terraform 1.11 or later).
-  The provider detects a changed secure string through secure_string_checksums, and a configuration modified outside of Terraform through version_id: in both cases the next plan proposes to overwrite the configuration with yours.
+  The provider detects a changed secure string through secure_string_checksums: the next plan proposes to overwrite the configuration with yours.
+  A configuration modified outside of Terraform is overwritten when its version differs from yours, as after a save in the Orchestrator client. A modification keeping the version goes unnoticed.
 ---
 
 # aria_orchestrator_configuration (Resource)
 
 Orchestrator configuration resource
 The platform never discloses a secure string, and Terraform does not store it either (write-only attribute, requires Terraform 1.11 or later).
-The provider detects a changed secure string through `secure_string_checksums`, and a configuration modified outside of Terraform through `version_id`: in both cases the next plan proposes to overwrite the configuration with yours.
+The provider detects a changed secure string through `secure_string_checksums`: the next plan proposes to overwrite the configuration with yours.
+A configuration modified outside of Terraform is overwritten when its `version` differs from yours, as after a save in the Orchestrator client. A modification keeping the version goes unnoticed.
 
 ## Example Usage
 
@@ -146,7 +148,7 @@ resource "aria_orchestrator_configuration" "Dummy" {
 
 - `id` (String) Identifier
 - `secure_string_checksums` (Map of String) SHA-256 of each secure string last written by Terraform, managed by the provider. Keyed by attribute name, followed by the element's index for an array's element (e.g. `passwords[1]`).
-A different checksum, or none (resource imported, configuration modified outside of Terraform) plans an update of the configuration.
+A different checksum, or none (resource imported) plans an update of the configuration.
 Beware that the checksum of a short or guessable value can be brute-forced.
 - `version_id` (String) Configuration's latest changeset identifier
 
