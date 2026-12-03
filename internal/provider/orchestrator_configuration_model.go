@@ -176,8 +176,8 @@ func (self OrchestratorConfigurationAPIModel) SecureStringChecksums() map[string
 
 // SecureStringsChanged returns whether the secure strings to write differ from those last written.
 //
-// No checksums at all (resource imported, configuration modified outside of Terraform) counts as
-// a change when there are secure strings: the platform returns them encrypted only.
+// No checksums at all (resource imported) counts as a change when there are secure strings: the
+// platform returns them encrypted only.
 func SecureStringsChanged(
 	ctx context.Context,
 	configChecksums map[string]string,
@@ -189,20 +189,6 @@ func SecureStringsChanged(
 	written := map[string]string{}
 	diags := stateChecksums.ElementsAs(ctx, &written, false)
 	return !maps.Equal(configChecksums, written), diags
-}
-
-// OrchestratorConfigurationModifiedOutside returns whether the platform's changeset differs from
-// the one stored by the last write of Terraform.
-//
-// An imported resource has no stored changeset, and is never reported as modified.
-func OrchestratorConfigurationModifiedOutside(
-	previousVersionId types.String,
-	currentVersionId string,
-) bool {
-	if previousVersionId.IsNull() || previousVersionId.IsUnknown() {
-		return false
-	}
-	return previousVersionId.ValueString() != currentVersionId
 }
 
 // setSecureStringChecksums stores the checksums of the secure strings just written.
