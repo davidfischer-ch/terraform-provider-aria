@@ -163,6 +163,9 @@ func main() {
 	// Cloud templates reference custom resource types.
 	runner.CloudTemplates()
 
+	// Terraform versions are referenced by cloud templates, now gone.
+	runner.TerraformVersions()
+
 	// Custom resources reference ABX actions, ABX constants, and/or vRO workflows.
 	runner.CustomResources()
 
