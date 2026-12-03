@@ -1,6 +1,62 @@
 # Changelog
 
 
+## Release v0.9.0 (2026-12-03)
+
+Diff: https://github.com/davidfischer-ch/terraform-provider-aria/compare/v0.8.1...v0.9.0
+
+### Minor compatibility breaks
+
+Resources:
+
+* Make `aria_orchestrator_configuration`'s secure strings write-only (Terraform 1.11 or later)
+    * `secure_string.value` is never stored in the plan or the state, `is_plain_text` is removed
+    * The new `secure_string_checksums` attribute detects a changed value and plans an update
+    * The first plan after upgrading rewrites every configuration holding secure strings
+    * A configuration modified outside of Terraform is overwritten when its `version` differs
+
+Data sources:
+
+* Return `aria_orchestrator_configuration`'s secure string `value` as null, `is_plain_text` is removed
+
+### Features
+
+Resources:
+
+* Add `aria_secret` resource, its `value` write-only (Terraform 1.11 or later)
+* Add `aria_terraform_version` resource, its `password` write-only, importable by identifier or by version
+* Add `aria_catalog_source_import` resource, importing an existing catalog source again whenever its `triggers` change
+
+Data sources:
+
+* Add `aria_api_list` data source, walking every page of any listing of the API
+* Add `aria_catalog_types` data source
+* Add `aria_deployment_resource_types` data source
+* Add `aria_fabric_networks` data source, filtered by region or by identifiers
+* Add `aria_flavor_profile` data source, the profile of a region
+* Add `aria_storage_profiles` data source, filtered by region
+* Add `aria_terraform_versions` data source
+
+### Fix and enhancements
+
+Provider:
+
+* Redact `password` and `value` from request/response logs
+
+Dependencies:
+
+* Bump `github.com/hashicorp/terraform-plugin-framework` from `1.18.0` to `1.19.0`
+* Bump `github.com/hashicorp/terraform-plugin-framework-jsontypes` from `0.1.0` to `0.2.0`
+* Bump `github.com/hashicorp/terraform-plugin-go` from `0.30.0` to `0.31.0`
+* Bump `github.com/hashicorp/terraform-plugin-testing` from `1.14.0` to `1.16.0`
+* Bump `golang.org/x/text` from `0.42.0` to `0.43.0`
+
+Tests and tooling:
+
+* Test on Terraform 1.12 to 1.14 (instead of 1.8 to 1.10) and generate the docs with 1.14
+* Make `make cleanup` delete the Terraform versions left by the acceptance tests
+
+
 ## Release v0.8.1 (2026-10-08)
 
 Diff: https://github.com/davidfischer-ch/terraform-provider-aria/compare/v0.8.0...v0.8.1
