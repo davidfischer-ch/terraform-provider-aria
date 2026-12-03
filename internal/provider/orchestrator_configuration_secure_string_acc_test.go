@@ -140,13 +140,30 @@ func TestAccOrchestratorConfigurationResourceSecureString(t *testing.T) {
 					},
 				},
 			},
-			// Update the description, the secure strings are written again, unchanged
+			// Update a secure string outside of an array, the plan must propose it
 			{
-				Config: testAccOrchestratorConfigurationSecureStringConfig("Updated.", "p", "a", "c"),
+				Config: testAccOrchestratorConfigurationSecureStringConfig("Secure.", "q", "a", "c"),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction(
+							"aria_orchestrator_configuration.test",
+							plancheck.ResourceActionUpdate,
+						),
+					},
+				},
 				Check: resource.TestCheckResourceAttr(
 					"aria_orchestrator_configuration.test",
 					"secure_string_checksums.password",
-					SecretValueChecksum("p"),
+					SecretValueChecksum("q"),
+				),
+			},
+			// Update the description, the secure strings are written again, unchanged
+			{
+				Config: testAccOrchestratorConfigurationSecureStringConfig("Updated.", "q", "a", "c"),
+				Check: resource.TestCheckResourceAttr(
+					"aria_orchestrator_configuration.test",
+					"secure_string_checksums.password",
+					SecretValueChecksum("q"),
 				),
 			},
 			// ImportState testing, the secure strings (and their checksums) cannot be known
