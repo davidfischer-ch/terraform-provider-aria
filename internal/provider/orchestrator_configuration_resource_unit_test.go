@@ -165,11 +165,12 @@ func checkNoDiags(t *testing.T, diags interface{ HasError() bool }) {
 	}
 }
 
-// fakeVRO serves one configuration, as the platform does: secure strings come back encrypted, and
-// the changeset changes with the version only.
+// fakeVRO serves one configuration, as the platform does: secure strings come back encrypted, the
+// changeset changes with the version only, and the audit log records each write.
 type fakeVRO struct {
 	stored  OrchestratorConfigurationAPIModel
 	written []OrchestratorConfigurationAPIModel
+	audit   fakeAuditLog
 }
 
 func (self *fakeVRO) changeset() string {
@@ -186,6 +187,7 @@ func (self *fakeVRO) serve(t *testing.T) *httptest.Server {
 			raw.Id = "cfg-1"
 			self.written = append(self.written, raw)
 			self.stored = raw
+			self.audit.record(raw.Id, raw.Name, "created", "terraform")
 			w.Header().Set("x-vro-changeset-sha", self.changeset())
 			writeJSONStatus(w, http.StatusCreated, encrypted(self.stored))
 		case r.Method == http.MethodPut && r.URL.Path == "/vco/api/configurations/cfg-1":
@@ -193,11 +195,14 @@ func (self *fakeVRO) serve(t *testing.T) *httptest.Server {
 			_ = json.Unmarshal(body, &raw)
 			self.written = append(self.written, raw)
 			self.stored = raw
+			self.audit.record("cfg-1", raw.Name, "saved", "terraform")
 			w.Header().Set("x-vro-changeset-sha", self.changeset())
 			w.WriteHeader(http.StatusNoContent)
 		case r.Method == http.MethodGet && r.URL.Path == "/vco/api/configurations/cfg-1":
 			w.Header().Set("x-vro-changeset-sha", self.changeset())
 			writeJSON(w, encrypted(self.stored))
+		case r.Method == http.MethodGet && r.URL.Path == "/vco/api/audit-logs":
+			self.audit.serve(w, r)
 		default:
 			t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
 			w.WriteHeader(http.StatusNotFound)
@@ -284,24 +289,41 @@ func (self *configurationTest) model(
 
 func (self *configurationTest) create(raw OrchestratorConfigurationAPIModel) tfsdk.State {
 	self.t.Helper()
+	state, diags := self.tryCreate(raw)
+	checkNoDiags(self.t, diags)
+	return state
+}
+
+// tryCreate returns the state and the diagnostics of a create, whatever they are.
+func (self *configurationTest) tryCreate(
+	raw OrchestratorConfigurationAPIModel,
+) (tfsdk.State, diag.Diagnostics) {
+	self.t.Helper()
 	raw.Id = ""
 	plan, config := self.model(raw, types.StringUnknown(), types.MapUnknown(types.StringType))
+	checkNoDiags(self.t, plan.SetAttribute(self.ctx, path.Root("saved_at"), types.StringUnknown()))
 	resp := resource.CreateResponse{State: tfsdk.State{Schema: self.schema.Schema}}
 	self.resource.Create(
 		self.ctx,
 		resource.CreateRequest{Plan: plan, Config: config},
 		&resp,
 	)
-	checkNoDiags(self.t, resp.Diagnostics)
-	return resp.State
+	return resp.State, resp.Diagnostics
 }
 
 func (self *configurationTest) read(state tfsdk.State) tfsdk.State {
 	self.t.Helper()
+	state, diags := self.tryRead(state)
+	checkNoDiags(self.t, diags)
+	return state
+}
+
+// tryRead returns the state and the diagnostics of a read, whatever they are.
+func (self *configurationTest) tryRead(state tfsdk.State) (tfsdk.State, diag.Diagnostics) {
+	self.t.Helper()
 	resp := resource.ReadResponse{State: state}
 	self.resource.Read(self.ctx, resource.ReadRequest{State: state}, &resp)
-	checkNoDiags(self.t, resp.Diagnostics)
-	return resp.State
+	return resp.State, resp.Diagnostics
 }
 
 // plan returns the plan Terraform would make for raw, given the state.
@@ -313,6 +335,7 @@ func (self *configurationTest) plan(
 	var stateModel OrchestratorConfigurationModel
 	checkNoDiags(self.t, state.Get(self.ctx, &stateModel))
 	plan, config := self.model(raw, stateModel.VersionId, stateModel.SecureStringChecksums)
+	checkNoDiags(self.t, plan.SetAttribute(self.ctx, path.Root("saved_at"), self.savedAt(state)))
 	resp := resource.ModifyPlanResponse{Plan: plan}
 	self.resource.ModifyPlan(
 		self.ctx,
@@ -328,6 +351,17 @@ func (self *configurationTest) update(
 	raw OrchestratorConfigurationAPIModel,
 ) tfsdk.State {
 	self.t.Helper()
+	state, diags := self.tryUpdate(state, raw)
+	checkNoDiags(self.t, diags)
+	return state
+}
+
+// tryUpdate returns the state and the diagnostics of an update, whatever they are.
+func (self *configurationTest) tryUpdate(
+	state tfsdk.State,
+	raw OrchestratorConfigurationAPIModel,
+) (tfsdk.State, diag.Diagnostics) {
+	self.t.Helper()
 	plan := self.plan(state, raw)
 	_, config := self.model(raw, types.StringUnknown(), types.MapUnknown(types.StringType))
 	resp := resource.UpdateResponse{State: state}
@@ -336,8 +370,26 @@ func (self *configurationTest) update(
 		resource.UpdateRequest{State: state, Plan: plan, Config: config},
 		&resp,
 	)
-	checkNoDiags(self.t, resp.Diagnostics)
-	return resp.State
+	return resp.State, resp.Diagnostics
+}
+
+// savedAt returns the time of the configuration's latest save held by a state or a plan.
+func (self *configurationTest) savedAt(
+	data interface {
+		GetAttribute(context.Context, path.Path, any) diag.Diagnostics
+	},
+) types.String {
+	self.t.Helper()
+	var savedAt types.String
+	checkNoDiags(self.t, data.GetAttribute(self.ctx, path.Root("saved_at"), &savedAt))
+	return savedAt
+}
+
+// recordedAt returns the time of the newest event of the fake audit log, as saved_at holds it.
+func (self *configurationTest) recordedAt() types.String {
+	self.t.Helper()
+	events := self.vro.audit.events
+	return types.StringValue(events[len(events)-1].SavedAt())
 }
 
 // checksums returns the secure string checksums stored in the state.
@@ -471,4 +523,136 @@ func TestOrchestratorConfigurationResourceSecureStrings(t *testing.T) {
 	checkNoDiags(t, state.GetAttribute(t.Context(), path.Root("version"), &version))
 	CheckEqual(t, version.ValueString(), "1.0.1")
 	CheckEqual(t, test.checksums(state).Equal(test.expectedChecksums("q", "a", "b")), true)
+}
+
+// A configuration modified outside of Terraform, as its audit log records, is planned to be written
+// again, secure strings included, although its version stays.
+func TestOrchestratorConfigurationResourceSavedOutside(t *testing.T) {
+	test := newConfigurationTest(t)
+	config := configurationAPI("p", "a", "b")
+
+	// Create stores the time of the creation
+	state := test.create(config)
+	created := test.recordedAt()
+	CheckEqual(t, test.savedAt(state), created)
+
+	// Read without a new event: nothing to write
+	state = test.read(state)
+	CheckEqual(t, test.savedAt(state), created)
+	plan := test.plan(state, config)
+	CheckEqual(t, test.planned(plan), false)
+	CheckEqual(t, test.savedAt(plan), created)
+
+	// Saved in the Orchestrator client, its version unchanged: the checksums are dropped
+	test.vro.audit.record("cfg-1", config.Name, "saved", "jdoe")
+	saved := test.recordedAt()
+	state = test.read(state)
+	CheckEqual(t, test.savedAt(state), saved)
+	CheckEqual(t, test.checksums(state).IsNull(), true)
+	plan = test.plan(state, config)
+	CheckEqual(t, test.planned(plan), true)
+	CheckEqual(t, test.savedAt(plan).IsUnknown(), true)
+
+	// The update stores the time of its own save, and leaves nothing to write
+	state = test.update(state, config)
+	CheckEqual(t, len(test.vro.written), 2)
+	CheckDeepEqual(t, test.vro.written[1].Attributes[1].Value.SecureString, secureStringAPI("p"))
+	CheckEqual(t, test.savedAt(state), test.recordedAt())
+	CheckEqual(t, test.checksums(state).Equal(test.expectedChecksums("p", "a", "b")), true)
+	state = test.read(state)
+	CheckEqual(t, test.planned(test.plan(state, config)), false)
+
+	// An event older than the save stored (log rewritten) changes nothing
+	latest := test.savedAt(state)
+	test.vro.audit.events = test.vro.audit.events[:1]
+	state = test.read(state)
+	CheckEqual(t, test.savedAt(state), latest)
+	CheckEqual(t, test.planned(test.plan(state, config)), false)
+}
+
+// On a state without saved_at (imported, or written before the attribute existed), the first read
+// records the time of the latest save, and nothing is planned.
+func TestOrchestratorConfigurationResourceSavedAtFirstRead(t *testing.T) {
+	test := newConfigurationTest(t)
+	config := configurationAPI("p", "a", "b")
+	state := test.create(config)
+	checkNoDiags(t, state.SetAttribute(t.Context(), path.Root("saved_at"), types.StringNull()))
+
+	test.vro.audit.record("cfg-1", config.Name, "saved", "jdoe")
+	state = test.read(state)
+	CheckEqual(t, test.savedAt(state), test.recordedAt())
+	CheckEqual(t, test.checksums(state).Equal(test.expectedChecksums("p", "a", "b")), true)
+	CheckEqual(t, test.planned(test.plan(state, config)), false)
+}
+
+// With an audit log absent, forbidden or empty, the resource keeps saved_at as it is, behaves as
+// without the audit log, and reports no diagnostic.
+func TestOrchestratorConfigurationResourceAuditLogUnavailable(t *testing.T) {
+	for name, audit := range map[string]fakeAuditLog{
+		"absent":    {status: http.StatusNotFound},
+		"forbidden": {status: http.StatusForbidden},
+		"empty":     {body: `{"events":[]}`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			test := newConfigurationTest(t)
+			config := configurationAPI("p", "a", "b")
+
+			// Unavailable on create: saved_at stays null
+			test.vro.audit = audit
+			state, diags := test.tryCreate(config)
+			CheckEqual(t, len(diags), 0)
+			CheckEqual(t, test.savedAt(state).IsNull(), true)
+			CheckEqual(t, test.checksums(state).Equal(test.expectedChecksums("p", "a", "b")), true)
+
+			// Unavailable on read and update: the time stored stays
+			test = newConfigurationTest(t)
+			state = test.create(config)
+			created := test.recordedAt()
+			test.vro.audit.record("cfg-1", config.Name, "saved", "jdoe")
+			test.vro.audit.status, test.vro.audit.body = audit.status, audit.body
+
+			state, diags = test.tryRead(state)
+			CheckEqual(t, len(diags), 0)
+			CheckEqual(t, test.savedAt(state), created)
+			CheckEqual(t, test.checksums(state).Equal(test.expectedChecksums("p", "a", "b")), true)
+			plan := test.plan(state, config)
+			CheckEqual(t, test.planned(plan), false)
+			CheckEqual(t, test.savedAt(plan), created)
+
+			state, diags = test.tryUpdate(state, configurationAPI("q", "a", "b"))
+			CheckEqual(t, len(diags), 0)
+			CheckEqual(t, test.savedAt(state), created)
+			CheckEqual(t, test.checksums(state).Equal(test.expectedChecksums("q", "a", "b")), true)
+		})
+	}
+}
+
+// Any other failure to read the audit log is reported as an error, and a configuration created
+// stays in the state.
+func TestOrchestratorConfigurationResourceAuditLogFailure(t *testing.T) {
+	for name, audit := range map[string]fakeAuditLog{
+		"server error": {status: http.StatusInternalServerError},
+		"malformed":    {body: `{"events":[{"audit-log":`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			test := newConfigurationTest(t)
+			config := configurationAPI("p", "a", "b")
+			test.vro.audit = audit
+
+			state, diags := test.tryCreate(config)
+			CheckEqual(t, diags.HasError(), true)
+			var id types.String
+			checkNoDiags(t, state.GetAttribute(t.Context(), path.Root("id"), &id))
+			CheckEqual(t, id.ValueString(), "cfg-1")
+
+			test.vro.audit.status, test.vro.audit.body = 0, ""
+			state = test.read(state)
+			test.vro.audit.status, test.vro.audit.body = audit.status, audit.body
+
+			_, diags = test.tryRead(state)
+			CheckEqual(t, diags.HasError(), true)
+			_, diags = test.tryUpdate(state, configurationAPI("q", "a", "b"))
+			CheckEqual(t, diags.HasError(), true)
+		})
+	}
 }

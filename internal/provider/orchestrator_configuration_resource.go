@@ -103,6 +103,9 @@ func (self *OrchestratorConfigurationResource) ModifyPlan(
 	resp.Diagnostics.Append(
 		resp.Plan.SetAttribute(ctx, path.Root("version_id"), types.StringUnknown())...,
 	)
+	resp.Diagnostics.Append(
+		resp.Plan.SetAttribute(ctx, path.Root("saved_at"), types.StringUnknown())...,
+	)
 }
 
 func (self *OrchestratorConfigurationResource) Create(
@@ -134,9 +137,11 @@ func (self *OrchestratorConfigurationResource) Create(
 		return
 	}
 
-	// Save configuration into Terraform state
+	// Save configuration into Terraform state, even when its audit log cannot be read
 	resp.Diagnostics.Append(configuration.FromAPI(ctx, configurationFromAPI, response)...)
 	resp.Diagnostics.Append(configuration.setSecureStringChecksums(ctx, configurationToAPI)...)
+	configuration.SavedAt = types.StringNull()
+	resp.Diagnostics.Append(self.readSavedAt(&configuration)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &configuration)...)
 	tflog.Debug(ctx, fmt.Sprintf("Created %s successfully", configuration.String()))
 }
@@ -165,8 +170,26 @@ func (self *OrchestratorConfigurationResource) Read(
 		return
 	}
 
-	// Save updated configuration into Terraform state
 	resp.Diagnostics.Append(configuration.FromAPI(ctx, configurationFromAPI, response)...)
+
+	event, found, auditDiags := self.client.ReadOrchestratorAuditEvent(
+		configuration.Id.ValueString(),
+		configuration.String(),
+	)
+	resp.Diagnostics.Append(auditDiags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	// Modified outside of Terraform: the secure strings may differ from those last written
+	if found && configuration.setSavedAt(event) {
+		tflog.Warn(ctx, fmt.Sprintf(
+			"%s was modified outside of Terraform (saved at %s by %s)",
+			configuration.String(), event.SavedAt(), event.User))
+		configuration.SecureStringChecksums = types.MapNull(types.StringType)
+	}
+
+	// Save updated configuration into Terraform state
 	resp.Diagnostics.Append(resp.State.Set(ctx, &configuration)...)
 }
 
@@ -209,9 +232,11 @@ func (self *OrchestratorConfigurationResource) Update(
 		return
 	}
 
-	// Save updated configuration into Terraform state
+	// Save updated configuration into Terraform state, even when its audit log cannot be read
 	resp.Diagnostics.Append(configuration.FromAPI(ctx, configurationToAPI, response)...)
 	resp.Diagnostics.Append(configuration.setSecureStringChecksums(ctx, configurationToAPI)...)
+	configuration.SavedAt = configurationFromState.SavedAt
+	resp.Diagnostics.Append(self.readSavedAt(&configuration)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &configuration)...)
 	tflog.Debug(ctx, fmt.Sprintf("Updated %s successfully", configuration.String()))
 }
@@ -235,6 +260,21 @@ func (self *OrchestratorConfigurationResource) ImportState(
 	resp *resource.ImportStateResponse,
 ) {
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
+}
+
+// readSavedAt stores the time of the save just made by Terraform, the latest recorded by the
+// configuration's audit log, and keeps saved_at as it is when the log holds none.
+func (self *OrchestratorConfigurationResource) readSavedAt(
+	configuration *OrchestratorConfigurationModel,
+) diag.Diagnostics {
+	event, found, diags := self.client.ReadOrchestratorAuditEvent(
+		configuration.Id.ValueString(),
+		configuration.String(),
+	)
+	if found {
+		configuration.SavedAt = types.StringValue(event.SavedAt())
+	}
+	return diags
 }
 
 // toAPI returns the configuration to write.
