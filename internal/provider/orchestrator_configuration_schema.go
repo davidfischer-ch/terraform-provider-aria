@@ -22,9 +22,11 @@ func OrchestratorConfigurationSchema() schema.Schema {
 				"either (write-only attribute, requires Terraform 1.11 or later).",
 			"The provider detects a changed secure string through `secure_string_checksums`: the " +
 				"next plan proposes to overwrite the configuration with yours.",
-			"A configuration modified outside of Terraform is overwritten when its `version` " +
-				"differs from yours, as after a save in the Orchestrator client. A modification " +
-				"keeping the version goes unnoticed.",
+			"A configuration modified outside of Terraform, as in the Orchestrator client, is " +
+				"overwritten on the next apply: its audit log records a save later than " +
+				"`saved_at`, or its `version` differs from yours.",
+			"The audit log is optional: without access to it (absent or forbidden), only the " +
+				"`version` is compared, and a save keeping the version goes unnoticed.",
 		}, "\n"),
 		Attributes: map[string]schema.Attribute{
 			"id": ComputedIdentifierSchema(""),
@@ -61,8 +63,8 @@ func OrchestratorConfigurationSchema() schema.Schema {
 					"SHA-256 of each secure string last written by Terraform, managed by the " +
 						"provider. Keyed by attribute name, followed by the element's index for " +
 						"an array's element (e.g. `passwords[1]`).",
-					"A different checksum, or none (resource imported) plans an update of the " +
-						"configuration.",
+					"A different checksum, or none (resource imported, or modified outside of " +
+						"Terraform) plans an update of the configuration.",
 					"Beware that the checksum of a short or guessable value can be brute-forced.",
 				}, "\n"),
 				ElementType: types.StringType,
@@ -70,6 +72,18 @@ func OrchestratorConfigurationSchema() schema.Schema {
 				PlanModifiers: []planmodifier.Map{
 					mapplanmodifier.UseNonNullStateForUnknown(),
 				},
+			},
+			"saved_at": schema.StringAttribute{
+				MarkdownDescription: strings.Join([]string{
+					"Time of the configuration's latest save recorded by the Orchestrator audit " +
+						"log (RFC 3339, UTC, e.g. `2026-01-31T12:00:00.000Z`).",
+					"A later save means the configuration was modified outside of Terraform: " +
+						"`secure_string_checksums` is dropped and the next plan proposes to " +
+						"overwrite it.",
+					"It stays null, or keeps its value, without access to the audit log (absent " +
+						"or forbidden).",
+				}, "\n"),
+				Computed: true,
 			},
 		},
 	}
