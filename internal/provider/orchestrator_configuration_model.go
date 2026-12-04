@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"time"
 
 	"github.com/go-resty/resty/v2"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -34,6 +35,8 @@ type OrchestratorConfigurationModel struct {
 
 	// Of type String
 	SecureStringChecksums types.Map `tfsdk:"secure_string_checksums"`
+
+	SavedAt types.String `tfsdk:"saved_at"`
 }
 
 // OrchestratorConfigurationAPIModel describes the resource API model.
@@ -189,6 +192,26 @@ func SecureStringsChanged(
 	written := map[string]string{}
 	diags := stateChecksums.ElementsAs(ctx, &written, false)
 	return !maps.Equal(configChecksums, written), diags
+}
+
+// setSavedAt stores the time of the configuration's latest save recorded by its audit log, and
+// returns whether the configuration was modified outside of Terraform: the event is later than
+// the time stored.
+//
+// An event no later than the time stored changes nothing. Storing a first time (new resource,
+// import, provider upgrade) returns false, and so does replacing a stored time that does not
+// parse.
+func (self *OrchestratorConfigurationModel) setSavedAt(event OrchestratorAuditEventAPIModel) bool {
+	if self.SavedAt.IsNull() || self.SavedAt.IsUnknown() {
+		self.SavedAt = types.StringValue(event.SavedAt())
+		return false
+	}
+	stored, err := time.Parse(time.RFC3339, self.SavedAt.ValueString())
+	if err == nil && !event.Time().After(stored) {
+		return false
+	}
+	self.SavedAt = types.StringValue(event.SavedAt())
+	return err == nil
 }
 
 // setSecureStringChecksums stores the checksums of the secure strings just written.

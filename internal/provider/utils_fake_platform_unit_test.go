@@ -4,10 +4,12 @@
 package provider
 
 import (
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 const (
@@ -83,7 +85,8 @@ func fakeListings() map[string][]any {
 		"/blueprint/api/blueprint-integrations/terraform/versions": {
 			map[string]any{
 				"id": "tv-1", "version": "1.9.8", "description": "Terraform version 1.9.8",
-				"url":                "https://releases.hashicorp.com/terraform/1.9.8/terraform_1.9.8_linux_amd64.zip",
+				"url": "https://releases.hashicorp.com/terraform/1.9.8/" +
+					"terraform_1.9.8_linux_amd64.zip",
 				"authenticationType": "NONE", "sha256Checksum": "abc123", "enabled": true,
 				"createdBy": "admin", "orgId": "org",
 			},
@@ -135,4 +138,86 @@ func startFakePlatform(t *testing.T) {
 	t.Setenv("ARIA_HOST", server.URL)
 	t.Setenv("ARIA_ACCESS_TOKEN", "fake-token")
 	t.Setenv("ARIA_REFRESH_TOKEN", "")
+}
+
+// orchestratorAuditLogsFixture is a response of GET /vco/api/audit-logs?objectId=<id> in the
+// platform's shape: the newest event first.
+const orchestratorAuditLogsFixture = `{
+  "events": [
+    {
+      "audit-log": {
+        "severity": "info",
+        "short-description": "ConfigurationElement saved",
+        "long-description": "ConfigurationElement 'Credentials' saved.",
+        "user": "jdoe",
+        "time-stamp": "2026-12-04T14:41:15.280+00:00",
+        "time-stamp-val": 1796395275280,
+        "origin": "0f5c3a4e-0000-4000-8000-000000000001",
+        "origin-type": "ConfigurationElement"
+      }
+    },
+    {
+      "audit-log": {
+        "severity": "info",
+        "short-description": "ConfigurationElement created",
+        "long-description": "ConfigurationElement 'Credentials' created.",
+        "user": "jdoe",
+        "time-stamp": "2026-12-04T14:12:03.042+00:00",
+        "time-stamp-val": 1796393523042,
+        "origin": "0f5c3a4e-0000-4000-8000-000000000001",
+        "origin-type": "ConfigurationElement"
+      }
+    }
+  ]
+}`
+
+// fakeAuditLog serves GET /vco/api/audit-logs as the platform does: the events of objectId, newest
+// first, at most fetchLimit of them. A status, when set, is served instead of the events, and a
+// body, when set, is served as is.
+type fakeAuditLog struct {
+	// Oldest first.
+	events []OrchestratorAuditEventAPIModel
+	status int
+	body   string
+}
+
+// record appends an event about the element named name (e.g. action "saved" or "created"), one
+// second after the previous event.
+func (self *fakeAuditLog) record(objectId string, name string, action string, user string) {
+	timestamp := int64(1796395275280)
+	if count := len(self.events); count > 0 {
+		timestamp = self.events[count-1].TimeStampVal + 1000
+	}
+	self.events = append(self.events, OrchestratorAuditEventAPIModel{
+		Severity:         "info",
+		ShortDescription: "ConfigurationElement " + action,
+		LongDescription:  fmt.Sprintf("ConfigurationElement '%s' %s.", name, action),
+		User:             user,
+		TimeStamp:        time.UnixMilli(timestamp).UTC().Format("2006-01-02T15:04:05.000-07:00"),
+		TimeStampVal:     timestamp,
+		Origin:           objectId,
+		OriginType:       "ConfigurationElement",
+	})
+}
+
+func (self *fakeAuditLog) serve(w http.ResponseWriter, r *http.Request) {
+	if self.status != 0 {
+		writeJSONStatus(w, self.status, map[string]any{"message": http.StatusText(self.status)})
+		return
+	}
+	if self.body != "" {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(self.body))
+		return
+	}
+	query := r.URL.Query()
+	limit, _ := strconv.Atoi(query.Get("fetchLimit"))
+	objectId := query.Get("objectId")
+	events := []OrchestratorAuditLogEntryAPIModel{}
+	for index := len(self.events) - 1; index >= 0 && len(events) < limit; index-- {
+		if event := self.events[index]; event.Origin == objectId {
+			events = append(events, OrchestratorAuditLogEntryAPIModel{AuditLog: event})
+		}
+	}
+	writeJSONStatus(w, http.StatusOK, OrchestratorAuditLogsAPIModel{Events: events})
 }
