@@ -1,6 +1,19 @@
 # Changelog
 
 
+## Release v0.9.1 (2026-12-10)
+
+Diff: https://github.com/davidfischer-ch/terraform-provider-aria/compare/v0.9.0...v0.9.1
+
+### Fix and enhancements
+
+Resources:
+
+* Overwrite an `aria_orchestrator_configuration` modified outside of Terraform, detected by its Orchestrator audit log
+    * The new computed `saved_at` holds the time of its latest save
+    * Without access to the audit log (absent or forbidden), only the `version` is compared, as before
+
+
 ## Release v0.9.0 (2026-12-03)
 
 Diff: https://github.com/davidfischer-ch/terraform-provider-aria/compare/v0.8.1...v0.9.0
