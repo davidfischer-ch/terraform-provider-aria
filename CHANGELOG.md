@@ -1,6 +1,19 @@
 # Changelog
 
 
+## Release v0.9.2 (2026-12-11)
+
+Diff: https://github.com/davidfischer-ch/terraform-provider-aria/compare/v0.9.1...v0.9.2
+
+### Fix and enhancements
+
+Resources:
+
+* Fix `aria_secret`'s `project_ids`, now assigned and unassigned as configured on create and update
+    * A creation applies the scope with a second request, the platform ignoring it on creation
+* Reject an `aria_secret` scoped to the organization (`org_scoped = true`) that sets `project_ids`
+
+
 ## Release v0.9.1 (2026-12-10)
 
 Diff: https://github.com/davidfischer-ch/terraform-provider-aria/compare/v0.9.0...v0.9.1
