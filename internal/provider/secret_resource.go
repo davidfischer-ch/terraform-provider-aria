@@ -18,6 +18,7 @@ import (
 var _ resource.Resource = &SecretResource{}
 var _ resource.ResourceWithImportState = &SecretResource{}
 var _ resource.ResourceWithModifyPlan = &SecretResource{}
+var _ resource.ResourceWithValidateConfig = &SecretResource{}
 
 func NewSecretResource() resource.Resource {
 	return &SecretResource{}
@@ -50,6 +51,29 @@ func (self *SecretResource) Configure(
 	resp *resource.ConfigureResponse,
 ) {
 	self.client = GetResourceClient(ctx, req, resp)
+}
+
+// ValidateConfig rejects projects on a secret scoped to the organization: the platform would
+// unassign them, and every plan would propose them again.
+func (self *SecretResource) ValidateConfig(
+	ctx context.Context,
+	req resource.ValidateConfigRequest,
+	resp *resource.ValidateConfigResponse,
+) {
+	var orgScoped types.Bool
+	var projectIds types.Set
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("org_scoped"), &orgScoped)...)
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("project_ids"), &projectIds)...)
+	if resp.Diagnostics.HasError() || !orgScoped.ValueBool() {
+		return
+	}
+	if !projectIds.IsUnknown() && len(projectIds.Elements()) > 0 {
+		resp.Diagnostics.AddAttributeError(
+			path.Root("project_ids"),
+			"Invalid Attribute Combination",
+			"A secret scoped to the organization has no projects: remove `project_ids` or set "+
+				"`org_scoped` to false.")
+	}
 }
 
 // ModifyPlan proposes an update when the configured value is not the one last written.
@@ -95,7 +119,8 @@ func (self *SecretResource) Create(
 		return
 	}
 
-	body, diags := secret.ToAPI(ctx, value.ValueString())
+	wanted := secret.ProjectIds
+	body, diags := secret.ToAPI(ctx, value.ValueString(), wanted)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -120,6 +145,16 @@ func (self *SecretResource) Create(
 	resp.Diagnostics.Append(self.refresh(ctx, &secret)...)
 	if resp.Diagnostics.HasError() {
 		return
+	}
+
+	// Assign the projects the creation left out
+	if !secret.ProjectIds.Equal(wanted) {
+		assigned := secret.ProjectIds
+		secret.ProjectIds = wanted
+		resp.Diagnostics.Append(self.update(ctx, &secret, value.ValueString(), assigned)...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &secret)...)
 	tflog.Debug(ctx, fmt.Sprintf("Created %s successfully", secret.String()))
@@ -178,8 +213,8 @@ func (self *SecretResource) Update(
 		return
 	}
 
-	body, diags := secret.ToAPI(ctx, value.ValueString())
-	resp.Diagnostics.Append(diags...)
+	var assigned types.Set
+	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("project_ids"), &assigned)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -187,19 +222,40 @@ func (self *SecretResource) Update(
 	self.client.Mutex.Lock(ctx, secret.LockKey())
 	defer self.client.Mutex.Unlock(ctx, secret.LockKey())
 
-	// Only PATCH is supported, the reply is not trusted: it can be missing fields
-	var secretFromAPI SecretAPIModel
-	_, updateDiags := self.client.UpdateIt(&secret, &secretFromAPI, body, "PATCH")
-	resp.Diagnostics.Append(updateDiags...)
+	resp.Diagnostics.Append(self.update(ctx, &secret, value.ValueString(), assigned)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
 	// Save secret into Terraform state
-	secret.ValueChecksum = types.StringValue(SecretValueChecksum(value.ValueString()))
-	resp.Diagnostics.Append(self.refresh(ctx, &secret)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &secret)...)
 	tflog.Debug(ctx, fmt.Sprintf("Updated %s successfully", secret.String()))
+}
+
+// update writes the secret over the existing one, `assigned` being the projects the platform has,
+// then reads it back into the model.
+func (self *SecretResource) update(
+	ctx context.Context,
+	secret *SecretModel,
+	value string,
+	assigned types.Set,
+) diag.Diagnostics {
+	body, diags := secret.ToAPI(ctx, value, assigned)
+	if diags.HasError() {
+		return diags
+	}
+
+	// Only PATCH is supported, the reply is not trusted: it can be missing fields
+	var secretFromAPI SecretAPIModel
+	_, updateDiags := self.client.UpdateIt(secret, &secretFromAPI, body, "PATCH")
+	diags.Append(updateDiags...)
+	if diags.HasError() {
+		return diags
+	}
+
+	secret.ValueChecksum = types.StringValue(SecretValueChecksum(value))
+	diags.Append(self.refresh(ctx, secret)...)
+	return diags
 }
 
 func (self *SecretResource) Delete(

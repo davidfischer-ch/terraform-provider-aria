@@ -4,6 +4,8 @@
 package provider
 
 import (
+	"fmt"
+	"regexp"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -98,6 +100,93 @@ resource "aria_secret" "test" {
 					resource.TestCheckResourceAttr(
 						"aria_secret.test", "value_checksum", SecretValueChecksum("b")),
 				),
+			},
+			// Delete testing automatically occurs in TestCase
+		},
+	})
+}
+
+// testAccSecretProjectsConfig returns a secret with the given scope, beside two projects.
+func testAccSecretProjectsConfig(orgScoped bool, projectIds string) string {
+	return fmt.Sprintf(`
+resource "aria_project" "a" {
+  name              = "ARIA_PROVIDER_TEST_SECRET_PROJECT_A"
+  operation_timeout = 0
+  shared_resources  = true
+  constraints       = {}
+}
+
+resource "aria_project" "b" {
+  name              = "ARIA_PROVIDER_TEST_SECRET_PROJECT_B"
+  operation_timeout = 0
+  shared_resources  = true
+  constraints       = {}
+}
+
+resource "aria_secret" "test" {
+  name        = "ARIA_PROVIDER_TEST_SECRET_PROJECTS"
+  value       = "a"
+  org_scoped  = %t
+  project_ids = %s
+}`, orgScoped, projectIds)
+}
+
+func TestAccSecretResourceProjects(t *testing.T) {
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		// Write-only attributes need Terraform 1.11 or later
+		TerraformVersionChecks: []tfversion.TerraformVersionCheck{
+			tfversion.SkipBelow(tfversion.Version1_11_0),
+		},
+		// Every step fails on a plan that is not empty after its apply
+		Steps: []resource.TestStep{
+			// Create with a project
+			{
+				Config: testAccSecretProjectsConfig(false, "[aria_project.a.id]"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("aria_secret.test", "org_scoped", "false"),
+					resource.TestCheckResourceAttr("aria_secret.test", "project_ids.#", "1"),
+					resource.TestCheckTypeSetElemAttrPair(
+						"aria_secret.test", "project_ids.*", "aria_project.a", "id"),
+				),
+			},
+			// Assign a second project
+			{
+				Config: testAccSecretProjectsConfig(false, "[aria_project.a.id, aria_project.b.id]"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("aria_secret.test", "project_ids.#", "2"),
+				),
+			},
+			// Unassign the first project
+			{
+				Config: testAccSecretProjectsConfig(false, "[aria_project.b.id]"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("aria_secret.test", "project_ids.#", "1"),
+					resource.TestCheckTypeSetElemAttrPair(
+						"aria_secret.test", "project_ids.*", "aria_project.b", "id"),
+				),
+			},
+			// Scope to the organization, the platform unassigns the projects
+			{
+				Config: testAccSecretProjectsConfig(true, "[]"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("aria_secret.test", "org_scoped", "true"),
+					resource.TestCheckResourceAttr("aria_secret.test", "project_ids.#", "0"),
+				),
+			},
+			// Back to a project
+			{
+				Config: testAccSecretProjectsConfig(false, "[aria_project.a.id]"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("aria_secret.test", "org_scoped", "false"),
+					resource.TestCheckResourceAttr("aria_secret.test", "project_ids.#", "1"),
+				),
+			},
+			// A secret scoped to the organization cannot have projects
+			{
+				Config:      testAccSecretProjectsConfig(true, "[aria_project.a.id]"),
+				ExpectError: regexp.MustCompile("Invalid Attribute Combination"),
 			},
 			// Delete testing automatically occurs in TestCase
 		},

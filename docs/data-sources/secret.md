@@ -33,6 +33,6 @@ data "aria_secret" "example" {
 - `name` (String) Secret name
 - `org_id` (String) Organization identifier
 - `org_scoped` (Boolean) Scoped to the organization?
-- `project_ids` (Set of String) Restrict to given projects (an empty list means all)
+- `project_ids` (Set of String) Projects having access to the secret, when not scoped to the organization
 - `updated_at` (String) Changed date-time
 - `updated_by` (String) User who performed this action

@@ -4,6 +4,7 @@
 package provider
 
 import (
+	"context"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -37,4 +38,42 @@ func TestSecretModifiedOutside(t *testing.T) {
 	CheckEqual(t, SecretModifiedOutside(updatedAt, "2026-10-13T12:56:33.403Z"), true)
 	// Import: nothing stored to compare with
 	CheckEqual(t, SecretModifiedOutside(types.StringNull(), "2026-10-13T12:56:33.403Z"), false)
+}
+
+func TestSecretProjectsDelta(t *testing.T) {
+	toAdd, toRemove := SecretProjectsDelta([]string{"a", "b"}, []string{"b", "c"})
+	CheckDeepEqual(t, toAdd, []string{"a"})
+	CheckDeepEqual(t, toRemove, []string{"c"})
+	// Nothing assigned yet: everything to add
+	toAdd, toRemove = SecretProjectsDelta([]string{"a"}, []string{})
+	CheckDeepEqual(t, toAdd, []string{"a"})
+	CheckDeepEqual(t, toRemove, []string{})
+}
+
+func TestSecretModelToAPI(t *testing.T) {
+	ctx := context.Background()
+	projects := func(ids ...string) types.Set {
+		set, diags := types.SetValueFrom(ctx, types.StringType, append([]string{}, ids...))
+		CheckDiagnostics(t, diags, "", "")
+		return set
+	}
+	secret := SecretModel{
+		Name:        types.StringValue("name"),
+		Description: types.StringValue(""),
+		OrgScoped:   types.BoolValue(false),
+		ProjectIds:  projects("a", "b"),
+	}
+
+	body, diags := secret.ToAPI(ctx, "value", projects("b", "c"))
+	CheckDiagnostics(t, diags, "", "")
+	CheckDeepEqual(t, body.ProjectIdsToAdd, []string{"a"})
+	CheckDeepEqual(t, body.ProjectIdsToRemove, []string{"c"})
+
+	// Scoped to the organization: the platform unassigns the projects by itself
+	secret.OrgScoped = types.BoolValue(true)
+	secret.ProjectIds = projects()
+	body, diags = secret.ToAPI(ctx, "value", projects("b"))
+	CheckDiagnostics(t, diags, "", "")
+	CheckDeepEqual(t, body.ProjectIdsToAdd, []string(nil))
+	CheckDeepEqual(t, body.ProjectIdsToRemove, []string(nil))
 }

@@ -33,9 +33,10 @@ func SecretDataSourceSchema() schema.Schema {
 				Computed:            true,
 			},
 			"project_ids": schema.SetAttribute{
-				MarkdownDescription: "Restrict to given projects (an empty list means all)",
-				ElementType:         types.StringType,
-				Computed:            true,
+				MarkdownDescription: "Projects having access to the secret, when not scoped to the " +
+					"organization",
+				ElementType: types.StringType,
+				Computed:    true,
 			},
 			"created_at": schema.StringAttribute{
 				MarkdownDescription: "Creation date-time",
@@ -104,7 +105,7 @@ func SecretSchema() resourceschema.Schema {
 			"org_scoped": resourceschema.BoolAttribute{
 				MarkdownDescription: strings.Join([]string{
 					"Scoped to the organization?",
-					"Either this or `project_ids` must be set.",
+					"Every project then has access to the secret, `project_ids` must stay empty.",
 					"Default value is false.",
 				}, "\n"),
 				Optional: true,
@@ -112,10 +113,11 @@ func SecretSchema() resourceschema.Schema {
 				Default:  booldefault.StaticBool(false),
 			},
 			"project_ids": resourceschema.SetAttribute{
-				MarkdownDescription: "Restrict to given projects (an empty set means none)",
-				ElementType:         types.StringType,
-				Optional:            true,
-				Computed:            true,
+				MarkdownDescription: "Projects having access to the secret, when not scoped to the " +
+					"organization (an empty set means none)",
+				ElementType: types.StringType,
+				Optional:    true,
+				Computed:    true,
 				Default: setdefault.StaticValue(
 					types.SetValueMust(types.StringType, []attr.Value{})),
 			},

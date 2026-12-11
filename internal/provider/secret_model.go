@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"fmt"
+	"slices"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -69,6 +70,11 @@ type SecretWriteAPIModel struct {
 	Value       string   `json:"value"`
 	OrgScoped   bool     `json:"orgScoped"`
 	ProjectIds  []string `json:"projectIds"`
+
+	// The projects to assign and to unassign: a PATCH ignores `projectIds`.
+	// With `orgScoped`, the platform unassigns every project by itself.
+	ProjectIdsToAdd    []string `json:"projectIdsToAdd,omitempty"`
+	ProjectIdsToRemove []string `json:"projectIdsToRemove,omitempty"`
 }
 
 // SecretValueChecksum returns the checksum stored in place of the (write-only) value.
@@ -100,6 +106,24 @@ func SecretModifiedOutside(previousUpdatedAt types.String, currentUpdatedAt stri
 		return false
 	}
 	return previousUpdatedAt.ValueString() != currentUpdatedAt
+}
+
+// SecretProjectsDelta returns the projects to assign and to unassign to go from `assigned` to
+// `wanted`.
+func SecretProjectsDelta(wanted []string, assigned []string) ([]string, []string) {
+	toAdd := []string{}
+	for _, id := range wanted {
+		if !slices.Contains(assigned, id) {
+			toAdd = append(toAdd, id)
+		}
+	}
+	toRemove := []string{}
+	for _, id := range assigned {
+		if !slices.Contains(wanted, id) {
+			toRemove = append(toRemove, id)
+		}
+	}
+	return toAdd, toRemove
 }
 
 func projectIdsOrEmpty(projectIds []string) []string {
@@ -136,19 +160,27 @@ func (self SecretModel) DeletePath() string {
 	return self.ReadPath()
 }
 
+// ToAPI returns the body that writes this secret, `assigned` being the projects the platform has.
 func (self SecretModel) ToAPI(
 	ctx context.Context,
 	value string,
+	assigned types.Set,
 ) (SecretWriteAPIModel, diag.Diagnostics) {
 	projectIds := []string{}
 	diags := self.ProjectIds.ElementsAs(ctx, &projectIds, false)
-	return SecretWriteAPIModel{
+	assignedIds := []string{}
+	diags.Append(assigned.ElementsAs(ctx, &assignedIds, false)...)
+	body := SecretWriteAPIModel{
 		Name:        self.Name.ValueString(),
 		Description: self.Description.ValueString(),
 		Value:       value,
 		OrgScoped:   self.OrgScoped.ValueBool(),
 		ProjectIds:  projectIds,
-	}, diags
+	}
+	if !body.OrgScoped {
+		body.ProjectIdsToAdd, body.ProjectIdsToRemove = SecretProjectsDelta(projectIds, assignedIds)
+	}
+	return body, diags
 }
 
 func (self *SecretModel) FromAPI(ctx context.Context, raw SecretAPIModel) diag.Diagnostics {

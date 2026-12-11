@@ -54,9 +54,9 @@ Changing it updates the secret, see `value_checksum`.
 
 - `description` (String) Describe the resource in few sentences
 - `org_scoped` (Boolean) Scoped to the organization?
-Either this or `project_ids` must be set.
+Every project then has access to the secret, `project_ids` must stay empty.
 Default value is false.
-- `project_ids` (Set of String) Restrict to given projects (an empty set means none)
+- `project_ids` (Set of String) Projects having access to the secret, when not scoped to the organization (an empty set means none)
 
 ### Read-Only
 
