@@ -1,0 +1,34 @@
+# Two actions created in parallel with an update of their custom resource, in one apply.
+
+shape: sequence_diagram
+
+a: aria_resource_action A
+b: aria_resource_action B
+cr: aria_custom_resource
+kv: RWMutexKV
+api: form-service
+
+a -> kv: "Lock custom-resource-<id>"
+b -> kv: "Lock custom-resource-<id>"
+cr -> kv: "Lock custom-resource-<id>"
+kv -> a: granted {style.stroke-dash: 3}
+
+a -> api: GET the custom resource
+api -> a: "additionalActions: []" {style.stroke-dash: 3}
+a -> api: "POST with additionalActions: [A]"
+api -> a: "reply holds A" {style.stroke-dash: 3}
+a -> kv: Unlock
+kv -> b: granted {style.stroke-dash: 3}
+
+b -> api: GET the custom resource
+api -> b: "additionalActions: [A]" {style.stroke-dash: 3}
+b -> api: "POST with additionalActions: [A, B]"
+api -> b: "reply holds B" {style.stroke-dash: 3}
+b -> kv: Unlock
+kv -> cr: granted {style.stroke-dash: 3}
+
+cr -> api: GET the custom resource
+api -> cr: "additionalActions: [A, B]" {style.stroke-dash: 3}
+cr -> api: "POST the planned fields, additionalActions: [A, B] as read"
+api -> cr: the custom resource {style.stroke-dash: 3}
+cr -> kv: Unlock

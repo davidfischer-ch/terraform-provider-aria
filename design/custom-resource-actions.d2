@@ -1,0 +1,47 @@
+# What Terraform manages, against what the platform stores: one document, several resources.
+
+terraform: Terraform state {
+  custom_resource: aria_custom_resource {
+    shape: sql_table
+    id: string {constraint: primary_key}
+    resource_type: string
+    status: string
+    properties: list
+    "create, read, update, delete": "ABX action runnables"
+  }
+
+  action_a: aria_resource_action {
+    shape: sql_table
+    id: string {constraint: primary_key}
+    resource_id: string {constraint: foreign_key}
+    status: string
+    runnable_item: object
+  }
+
+  action_b: aria_resource_action {
+    shape: sql_table
+    id: string {constraint: primary_key}
+    resource_id: string {constraint: foreign_key}
+    status: string
+    runnable_item: object
+  }
+
+  action_a.resource_id -> custom_resource.id
+  action_b.resource_id -> custom_resource.id
+}
+
+platform: "form-service/api/custom/resource-types/<id>" {
+  document: custom resource type {
+    shape: sql_table
+    id: string {constraint: primary_key}
+    resourceType: string
+    status: string
+    properties: object
+    "create, read, update, delete": "ABX action runnables"
+    additionalActions: "array of day-2 actions"
+  }
+}
+
+terraform.custom_resource -> platform.document: "every field but additionalActions"
+terraform.action_a -> platform.document: "one entry of additionalActions"
+terraform.action_b -> platform.document: "one entry of additionalActions"
