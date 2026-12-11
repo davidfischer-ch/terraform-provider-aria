@@ -119,8 +119,10 @@ func (self *SecretResource) Create(
 		return
 	}
 
-	wanted := secret.ProjectIds
-	body, diags := secret.ToAPI(ctx, value.ValueString(), wanted)
+	// A creation ignores `orgScoped` and `projectIds`: send the projects as differences too, and
+	// apply the scope again below if the creation left it out.
+	planned := secret
+	body, diags := secret.ToAPI(ctx, value.ValueString(), types.SetValueMust(types.StringType, nil))
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -147,10 +149,11 @@ func (self *SecretResource) Create(
 		return
 	}
 
-	// Assign the projects the creation left out
-	if !secret.ProjectIds.Equal(wanted) {
+	// Apply the scope the creation left out
+	if !secret.OrgScoped.Equal(planned.OrgScoped) || !secret.ProjectIds.Equal(planned.ProjectIds) {
 		assigned := secret.ProjectIds
-		secret.ProjectIds = wanted
+		secret.OrgScoped = planned.OrgScoped
+		secret.ProjectIds = planned.ProjectIds
 		resp.Diagnostics.Append(self.update(ctx, &secret, value.ValueString(), assigned)...)
 		if resp.Diagnostics.HasError() {
 			return
