@@ -143,6 +143,12 @@ func TestAccSecretResourceProjects(t *testing.T) {
 		},
 		// Every step fails on a plan that is not empty after its apply
 		Steps: []resource.TestStep{
+			// A secret scoped to the organization cannot have projects, checked first: the
+			// configuration of the last step is the one destroyed
+			{
+				Config:      testAccSecretProjectsConfig(true, "[aria_project.a.id]"),
+				ExpectError: regexp.MustCompile("Invalid Attribute Combination"),
+			},
 			// Create with a project
 			{
 				Config: testAccSecretProjectsConfig(false, "[aria_project.a.id]"),
@@ -184,11 +190,6 @@ func TestAccSecretResourceProjects(t *testing.T) {
 					resource.TestCheckResourceAttr("aria_secret.test", "org_scoped", "false"),
 					resource.TestCheckResourceAttr("aria_secret.test", "project_ids.#", "1"),
 				),
-			},
-			// A secret scoped to the organization cannot have projects
-			{
-				Config:      testAccSecretProjectsConfig(true, "[aria_project.a.id]"),
-				ExpectError: regexp.MustCompile("Invalid Attribute Combination"),
 			},
 			// Delete testing automatically occurs in TestCase
 		},
