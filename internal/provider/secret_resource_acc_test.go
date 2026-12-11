@@ -114,6 +114,7 @@ resource "aria_project" "a" {
   operation_timeout = 0
   shared_resources  = true
   constraints       = {}
+  properties        = {}
 }
 
 resource "aria_project" "b" {
@@ -121,6 +122,7 @@ resource "aria_project" "b" {
   operation_timeout = 0
   shared_resources  = true
   constraints       = {}
+  properties        = {}
 }
 
 resource "aria_secret" "test" {
