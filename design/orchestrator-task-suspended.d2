@@ -1,0 +1,19 @@
+# An Orchestrator task planned as suspended: created pending, saved, then suspended by an update.
+
+shape: sequence_diagram
+
+tf: Terraform
+res: aria_orchestrator_task
+api: "vco/api/tasks/<id>"
+
+tf -> res: "Create, state = suspended"
+res -> api: "POST vco/api/tasks, state: pending"
+api -> res: "202, the task, pending" {style.stroke-dash: 3}
+res -> tf: "state saved: the task exists" {style.stroke-dash: 3}
+res -> api: "POST, state: suspended"
+api -> res: "200, the task, suspended" {style.stroke-dash: 3}
+res -> tf: "state saved: suspended, as planned" {style.stroke-dash: 3}
+
+tf -> res: "Update, the name only"
+res -> api: "POST without state"
+api -> res: "200, the task, still suspended" {style.stroke-dash: 3}

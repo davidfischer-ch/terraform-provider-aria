@@ -1,0 +1,55 @@
+# Two aria_icon declaring the same file hold the identifier of one platform icon.
+
+direction: right
+
+terraform: Terraform state {
+  icon_a: "aria_icon.a" {
+    shape: sql_table
+    id: string {constraint: primary_key}
+    path: icon.png
+    content_hash: sha256
+    keep_on_destroy: "false"
+  }
+
+  icon_b: "aria_icon.b" {
+    shape: sql_table
+    id: string {constraint: primary_key}
+    path: icon.png
+    content_hash: sha256
+    keep_on_destroy: "true"
+  }
+
+  item_icon: aria_catalog_item_icon {
+    shape: sql_table
+    item_id: string {constraint: primary_key}
+    icon_id: string {constraint: foreign_key}
+  }
+}
+
+platform: Platform {
+  icon: "icon/api/icons/<id>" {
+    shape: sql_table
+    id: string {constraint: primary_key}
+    content: bytes
+  }
+
+  item_1: "catalog item 1" {
+    shape: sql_table
+    id: string {constraint: primary_key}
+    iconId: string {constraint: foreign_key}
+  }
+
+  item_2: "catalog item 2" {
+    shape: sql_table
+    id: string {constraint: primary_key}
+    iconId: string {constraint: foreign_key}
+  }
+
+  item_1.iconId -> icon.id
+  item_2.iconId -> icon.id
+}
+
+terraform.icon_a.id -> platform.icon.id: same identifier
+terraform.icon_b.id -> platform.icon.id: same identifier
+terraform.item_icon.item_id -> platform.item_1.id
+terraform.item_icon.icon_id -> terraform.icon_a.id

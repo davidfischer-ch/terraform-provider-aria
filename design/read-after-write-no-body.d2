@@ -1,0 +1,14 @@
+# An Orchestrator configuration update: no body in the reply, the state is built from the request, a header and the audit log.
+
+shape: sequence_diagram
+
+res: aria_orchestrator_configuration
+api: "vco/api/configurations/<id>"
+audit: "vco/api/audit-logs"
+
+res -> api: "PUT the configuration, x-vro-changeset-sha: the version in the state"
+api -> res: "204, x-vro-changeset-sha: the new version" {style.stroke-dash: 3}
+res."state: the body sent, the new version, the checksums of the secure strings sent"
+res -> audit: "GET the newest event of the configuration"
+audit -> res: "the event, or 403 / 404: none" {style.stroke-dash: 3}
+res."saved_at: the event's time, or the one in the state"

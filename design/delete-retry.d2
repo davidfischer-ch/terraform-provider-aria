@@ -1,0 +1,21 @@
+# The states of a delete: retried on conflict, then polled until the object is gone.
+
+direction: right
+
+delete: DELETE sent
+conflict: 409 Conflict
+accepted: Accepted (200, 204)
+poll: GET the object
+gone: Deleted {style.double-border: true}
+failed: Error {style.double-border: true}
+
+delete -> conflict: "409, attempts left"
+conflict -> delete: "after 3 s"
+delete -> failed: "other status, or 409 after 60 attempts"
+delete -> accepted: "200 or 204"
+accepted -> gone: "no read path"
+accepted -> poll: "after 0, 1, 2, 3, 4 s"
+poll -> gone: "404"
+poll -> poll: "200, polls left"
+poll -> delete: "200 after 5 polls"
+poll -> failed: "other status"
