@@ -68,6 +68,12 @@ pip install -r requirements.docs.txt
 mkdocs serve
 ```
 
+The diagrams are committed as SVG beside their sources. After editing a `design/*.d2` file, render
+it with [D2](https://d2lang.com) (`d2 x.d2 x.d2.svg`). After editing a view of
+`design/behind-the-scenes.archimate` in [Archi](https://www.archimatetool.com), export it to
+`<view-name>.archimate.svg` (File > Export > View As Image..., SVG). The **Docs** workflow builds
+the site with `mkdocs build --strict` and deploys it to GitHub Pages from `main`.
+
 ### Pre-push checks
 
 `make check` runs the same steps as the CI **Tests** workflow (build, vet, lint, generate, unit

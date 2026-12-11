@@ -27,7 +27,7 @@ terraform: Terraform state {
 }
 
 platform: Platform {
-  icon: "icon/api/icons/<id>" {
+  platform_icon: "icon/api/icons/<id>" {
     shape: sql_table
     id: string {constraint: primary_key}
     content: bytes
@@ -45,11 +45,11 @@ platform: Platform {
     iconId: string {constraint: foreign_key}
   }
 
-  item_1.iconId -> icon.id
-  item_2.iconId -> icon.id
+  item_1.iconId -> platform_icon.id
+  item_2.iconId -> platform_icon.id
 }
 
-terraform.icon_a.id -> platform.icon.id: same identifier
-terraform.icon_b.id -> platform.icon.id: same identifier
+terraform.icon_a.id -> platform.platform_icon.id: same identifier
+terraform.icon_b.id -> platform.platform_icon.id: same identifier
 terraform.item_icon.item_id -> platform.item_1.id
 terraform.item_icon.icon_id -> terraform.icon_a.id
