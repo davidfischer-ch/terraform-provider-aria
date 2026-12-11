@@ -1,0 +1,387 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<archimate:model xmlns:archimate="http://www.archimatetool.com/archimate" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" name="Terraform Provider Aria, behind the scenes" id="m-20f35e630d" version="5.0.0">
+  <folder name="Strategy" id="f-strategy" type="strategy" />
+  <folder name="Business" id="f-business" type="business" />
+  <folder name="Application" id="f-application" type="application">
+    <element xsi:type="archimate:ApplicationComponent" name="Resources and data sources" id="e-55b558c7ef" />
+    <element xsi:type="archimate:ApplicationComponent" name="AriaClient" id="e-62608e08ad" />
+    <element xsi:type="archimate:ApplicationInterface" name="Aria Automation APIs, on host" id="e-c24bf3ec3d" />
+    <element xsi:type="archimate:ApplicationInterface" name="vro/: Orchestrator gateway, on host" id="e-b33f51c985" />
+    <element xsi:type="archimate:ApplicationInterface" name="vco/: Orchestrator API, on the Orchestrator host" id="e-6030aaa29b" />
+    <element xsi:type="archimate:ApplicationService" name="POST iaas/api/login (Aria Automation 8.x)" id="e-b4ca057d97" />
+    <element xsi:type="archimate:ApplicationService" name="POST tm/oauth/tenant/&lt;tenant&gt;/token (VCF 9)" id="e-11efb111e5" />
+    <element xsi:type="archimate:ApplicationService" name="Integrations listing" id="e-4153201319" />
+    <element xsi:type="archimate:DataObject" name="Access token" id="e-94a08da1fe" />
+    <element xsi:type="archimate:ApplicationFunction" name="Add apiVersion from the path prefix" id="e-2af72f100c" />
+    <element xsi:type="archimate:ApplicationEvent" name="Plan" id="e-dda304dd05" />
+    <element xsi:type="archimate:ApplicationProcess" name="ModifyPlan" id="e-b5f9ae734e" />
+    <element xsi:type="archimate:ApplicationEvent" name="Plan left as is" id="e-da6e2990fc" />
+    <element xsi:type="archimate:ApplicationProcess" name="Compare the configured value with the stored checksum" id="e-26878349ee" />
+    <element xsi:type="archimate:ApplicationProcess" name="Mark the checksum and the update dates unknown" id="e-24d2bec2ab" />
+    <element xsi:type="archimate:ApplicationProcess" name="Apply: write the configured value" id="e-58a448d568" />
+    <element xsi:type="archimate:ApplicationProcess" name="Store the checksum of the value written" id="e-1a1bd02080" />
+    <element xsi:type="archimate:DataObject" name="Configuration: write-only value" id="e-24916c3f8c" />
+    <element xsi:type="archimate:DataObject" name="State: checksum" id="e-d105795de2" />
+    <element xsi:type="archimate:ApplicationEvent" name="Refresh, before a plan" id="e-596983d949" />
+    <element xsi:type="archimate:ApplicationProcess" name="Read the object, or its newest audit event" id="e-6407b4b84a" />
+    <element xsi:type="archimate:ApplicationProcess" name="Compare its date with the stored one" id="e-c1ec613ee2" />
+    <element xsi:type="archimate:ApplicationProcess" name="Drop the checksum, log a warning" id="e-db405fecee" />
+    <element xsi:type="archimate:ApplicationProcess" name="Keep the checksum" id="e-406e7d1f4b" />
+    <element xsi:type="archimate:ApplicationEvent" name="Next plan: write the configured value" id="e-47936d017f" />
+    <element xsi:type="archimate:ApplicationInterface" name="platform/api/secrets, Terraform versions, vco/api/audit-logs" id="e-e517106beb" />
+    <element xsi:type="archimate:DataObject" name="State: updated_at or saved_at" id="e-fbdf296632" />
+    <element xsi:type="archimate:DataObject" name="State: checksum" id="e-cf9320ccd6" />
+    <element xsi:type="archimate:ApplicationEvent" name="Destroy, in the plan" id="e-58883328c3" />
+    <element xsi:type="archimate:ApplicationProcess" name="Remove the resource from the state" id="e-9e9a37f1bf" />
+    <element xsi:type="archimate:ApplicationProcess" name="Lock icon-&lt;id&gt; (icons)" id="e-0e7860e128" />
+    <element xsi:type="archimate:ApplicationProcess" name="DELETE, retried on 409, polled until 404" id="e-05c0c65c76" />
+    <element xsi:type="archimate:ApplicationEvent" name="Object kept on the platform" id="e-7f6f688035" />
+    <element xsi:type="archimate:ApplicationEvent" name="Object deleted" id="e-948e646767" />
+    <element xsi:type="archimate:ApplicationInterface" name="icon/api/icons, iaas/api/tags" id="e-4940b5b2fb" />
+    <element xsi:type="archimate:DataObject" name="State: keep_on_destroy, force_delete" id="e-fe547ac33e" />
+    <element xsi:type="archimate:ApplicationEvent" name="Data source read" id="e-41dd277764" />
+    <element xsi:type="archimate:ApplicationProcess" name="Check the path and the arguments" id="e-4cf4e13fab" />
+    <element xsi:type="archimate:ApplicationProcess" name="Request the first page, with the paging of the path" id="e-cc9b5326e7" />
+    <element xsi:type="archimate:ApplicationProcess" name="Request the first page again, with the paging of the shape" id="e-c5ecadccab" />
+    <element xsi:type="archimate:ApplicationProcess" name="Request the page at the offset received" id="e-4f39b02df7" />
+    <element xsi:type="archimate:ApplicationEvent" name="Entries returned" id="e-69aa898f7a" />
+    <element xsi:type="archimate:ApplicationEvent" name="Error" id="e-9376bca431" />
+    <element xsi:type="archimate:ApplicationInterface" name="Listing endpoint" id="e-3be54a0b19" />
+    <element xsi:type="archimate:ApplicationComponent" name="Provider: resources, data sources, AriaClient" id="e-a78b202492" />
+    <element xsi:type="archimate:ApplicationComponent" name="Unit tests (make test)" id="e-29b00e0a47" />
+    <element xsi:type="archimate:ApplicationComponent" name="Fake API (httptest)" id="e-5e2ab52916" />
+    <element xsi:type="archimate:ApplicationComponent" name="Acceptance tests (make testacc)" id="e-975366762b" />
+    <element xsi:type="archimate:ApplicationComponent" name="tests/setup (make testacc-setup)" id="e-4929b3b071" />
+    <element xsi:type="archimate:DataObject" name="tests/setup/env.sh: TF_VAR_test_*" id="e-460e12fa1e" />
+    <element xsi:type="archimate:ApplicationComponent" name="cleanup binary (make cleanup)" id="e-0411965d25" />
+  </folder>
+  <folder name="Technology &amp; Physical" id="f-technology" type="technology">
+    <element xsi:type="archimate:Node" name="Aria instance" id="e-bd8b5a00a7" />
+  </folder>
+  <folder name="Motivation" id="f-motivation" type="motivation" />
+  <folder name="Implementation &amp; Migration" id="f-implementation_migration" type="implementation_migration" />
+  <folder name="Other" id="f-other" type="other">
+    <element xsi:type="archimate:Junction" id="e-23419c8143" type="or" />
+    <element xsi:type="archimate:Junction" id="e-74896fd2ae" type="or" />
+    <element xsi:type="archimate:Junction" id="e-58bf98920d" type="or" />
+    <element xsi:type="archimate:Junction" id="e-32cd8e97b1" type="or" />
+    <element xsi:type="archimate:Junction" id="e-7605f33620" type="or" />
+    <element xsi:type="archimate:Junction" id="e-d783b62ad4" type="or" />
+  </folder>
+  <folder name="Relations" id="f-relations" type="relations">
+    <element xsi:type="archimate:ServingRelationship" id="r-b40dcaf9fb" source="e-62608e08ad" target="e-55b558c7ef" />
+    <element xsi:type="archimate:CompositionRelationship" id="r-f8d579a91e" source="e-62608e08ad" target="e-2af72f100c" />
+    <element xsi:type="archimate:ServingRelationship" name="every path but vco/" id="r-70e435a22a" source="e-c24bf3ec3d" target="e-62608e08ad" />
+    <element xsi:type="archimate:ServingRelationship" name="vro/ paths" id="r-02ecb51c91" source="e-b33f51c985" target="e-62608e08ad" />
+    <element xsi:type="archimate:ServingRelationship" name="vco/ paths" id="r-dd717f3ca0" source="e-6030aaa29b" target="e-62608e08ad" />
+    <element xsi:type="archimate:AccessRelationship" name="refresh_token" id="r-6d905540f2" source="e-b4ca057d97" target="e-94a08da1fe" accessType="0" />
+    <element xsi:type="archimate:AccessRelationship" name="refresh_token and tenant" id="r-8c55fc7695" source="e-11efb111e5" target="e-94a08da1fe" accessType="0" />
+    <element xsi:type="archimate:AccessRelationship" name="on every request, both hosts" id="r-34af4e522f" source="e-62608e08ad" target="e-94a08da1fe" accessType="1" />
+    <element xsi:type="archimate:ServingRelationship" name="vro_integration_name to the Orchestrator host" id="r-f13ff6c5e8" source="e-4153201319" target="e-62608e08ad" />
+    <element xsi:type="archimate:TriggeringRelationship" id="r-9841ae7894" source="e-dda304dd05" target="e-b5f9ae734e" />
+    <element xsi:type="archimate:TriggeringRelationship" id="r-4126c027dc" source="e-b5f9ae734e" target="e-23419c8143" />
+    <element xsi:type="archimate:TriggeringRelationship" name="create or destroy" id="r-04ff587187" source="e-23419c8143" target="e-da6e2990fc" />
+    <element xsi:type="archimate:TriggeringRelationship" name="update" id="r-0ea119f470" source="e-23419c8143" target="e-26878349ee" />
+    <element xsi:type="archimate:TriggeringRelationship" id="r-853845686d" source="e-26878349ee" target="e-74896fd2ae" />
+    <element xsi:type="archimate:TriggeringRelationship" name="same checksum" id="r-663ee0841e" source="e-74896fd2ae" target="e-da6e2990fc" />
+    <element xsi:type="archimate:TriggeringRelationship" name="differs, unknown value, or no checksum" id="r-68985adaf8" source="e-74896fd2ae" target="e-24d2bec2ab" />
+    <element xsi:type="archimate:TriggeringRelationship" name="the plan shows an update" id="r-23af312520" source="e-24d2bec2ab" target="e-58a448d568" />
+    <element xsi:type="archimate:TriggeringRelationship" id="r-10934bbc1d" source="e-58a448d568" target="e-1a1bd02080" />
+    <element xsi:type="archimate:AccessRelationship" id="r-13e8ce26a3" source="e-26878349ee" target="e-24916c3f8c" accessType="1" />
+    <element xsi:type="archimate:AccessRelationship" id="r-f5e8c33fe2" source="e-26878349ee" target="e-d105795de2" accessType="1" />
+    <element xsi:type="archimate:AccessRelationship" id="r-203c6302db" source="e-1a1bd02080" target="e-d105795de2" accessType="0" />
+    <element xsi:type="archimate:AccessRelationship" id="r-c0afcc8288" source="e-58a448d568" target="e-24916c3f8c" accessType="1" />
+    <element xsi:type="archimate:TriggeringRelationship" id="r-da0f5a48c9" source="e-596983d949" target="e-6407b4b84a" />
+    <element xsi:type="archimate:ServingRelationship" id="r-20cbdc49ea" source="e-e517106beb" target="e-6407b4b84a" />
+    <element xsi:type="archimate:TriggeringRelationship" id="r-d984fae9a6" source="e-6407b4b84a" target="e-c1ec613ee2" />
+    <element xsi:type="archimate:AccessRelationship" id="r-6880694974" source="e-c1ec613ee2" target="e-fbdf296632" accessType="3" />
+    <element xsi:type="archimate:TriggeringRelationship" id="r-25c07f5243" source="e-c1ec613ee2" target="e-58bf98920d" />
+    <element xsi:type="archimate:TriggeringRelationship" name="later date" id="r-55a3bc3ae4" source="e-58bf98920d" target="e-db405fecee" />
+    <element xsi:type="archimate:TriggeringRelationship" name="same date, or none stored" id="r-cf5e3bf91b" source="e-58bf98920d" target="e-406e7d1f4b" />
+    <element xsi:type="archimate:AccessRelationship" id="r-01d3f9948b" source="e-db405fecee" target="e-cf9320ccd6" accessType="0" />
+    <element xsi:type="archimate:TriggeringRelationship" id="r-99e11ffd84" source="e-db405fecee" target="e-47936d017f" />
+    <element xsi:type="archimate:TriggeringRelationship" id="r-4c9479f893" source="e-58883328c3" target="e-32cd8e97b1" />
+    <element xsi:type="archimate:TriggeringRelationship" name="keep_on_destroy" id="r-e3acb8a3dd" source="e-32cd8e97b1" target="e-9e9a37f1bf" />
+    <element xsi:type="archimate:TriggeringRelationship" id="r-4babcf626e" source="e-9e9a37f1bf" target="e-7f6f688035" />
+    <element xsi:type="archimate:TriggeringRelationship" name="otherwise" id="r-ebf4c76451" source="e-32cd8e97b1" target="e-0e7860e128" />
+    <element xsi:type="archimate:TriggeringRelationship" id="r-795b6df811" source="e-0e7860e128" target="e-05c0c65c76" />
+    <element xsi:type="archimate:TriggeringRelationship" id="r-4134c264bd" source="e-05c0c65c76" target="e-948e646767" />
+    <element xsi:type="archimate:ServingRelationship" name="tags: ?ignoreUsage=true with force_delete" id="r-3f39bfa5a6" source="e-4940b5b2fb" target="e-05c0c65c76" />
+    <element xsi:type="archimate:AccessRelationship" id="r-54fa2a8a00" source="e-58883328c3" target="e-fe547ac33e" accessType="1" />
+    <element xsi:type="archimate:TriggeringRelationship" id="r-1ad8ece9c6" source="e-41dd277764" target="e-4cf4e13fab" />
+    <element xsi:type="archimate:TriggeringRelationship" name="relative path, no paging argument" id="r-1a7f6effba" source="e-4cf4e13fab" target="e-cc9b5326e7" />
+    <element xsi:type="archimate:TriggeringRelationship" name="host in the path, paging argument, unknown service" id="r-e50b328091" source="e-4cf4e13fab" target="e-9376bca431" />
+    <element xsi:type="archimate:TriggeringRelationship" id="r-f69e9f9752" source="e-cc9b5326e7" target="e-7605f33620" />
+    <element xsi:type="archimate:TriggeringRelationship" name="shape other than the path's" id="r-09ca1a48da" source="e-7605f33620" target="e-c5ecadccab" />
+    <element xsi:type="archimate:TriggeringRelationship" name="same shape" id="r-d0d2468619" source="e-7605f33620" target="e-4f39b02df7" />
+    <element xsi:type="archimate:TriggeringRelationship" id="r-dee89d79eb" source="e-c5ecadccab" target="e-4f39b02df7" />
+    <element xsi:type="archimate:TriggeringRelationship" id="r-e22516984c" source="e-4f39b02df7" target="e-d783b62ad4" />
+    <element xsi:type="archimate:TriggeringRelationship" name="total not reached, page not empty" id="r-fabdbca50f" source="e-d783b62ad4" target="e-4f39b02df7" />
+    <element xsi:type="archimate:TriggeringRelationship" name="total reached, or empty page" id="r-aaba79fcdf" source="e-d783b62ad4" target="e-69aa898f7a" />
+    <element xsi:type="archimate:TriggeringRelationship" name="page equal to the previous, count other than announced" id="r-e16c853b10" source="e-d783b62ad4" target="e-9376bca431" />
+    <element xsi:type="archimate:ServingRelationship" id="r-555a7db1ae" source="e-3be54a0b19" target="e-4f39b02df7" />
+    <element xsi:type="archimate:AssociationRelationship" name="drives" id="r-f4914112f4" source="e-29b00e0a47" target="e-a78b202492" directed="true" />
+    <element xsi:type="archimate:ServingRelationship" name="unit tests" id="r-5a4a11f2fc" source="e-5e2ab52916" target="e-a78b202492" />
+    <element xsi:type="archimate:AssociationRelationship" name="drives" id="r-98b4224778" source="e-975366762b" target="e-a78b202492" directed="true" />
+    <element xsi:type="archimate:ServingRelationship" name="acceptance tests" id="r-01b71fa5ac" source="e-bd8b5a00a7" target="e-a78b202492" />
+    <element xsi:type="archimate:AssociationRelationship" name="released, or this worktree with DEV=1" id="r-de4ef0e501" source="e-4929b3b071" target="e-a78b202492" directed="true" />
+    <element xsi:type="archimate:AccessRelationship" id="r-ef0524bbe2" source="e-4929b3b071" target="e-460e12fa1e" accessType="0" />
+    <element xsi:type="archimate:AccessRelationship" id="r-aae7344c95" source="e-975366762b" target="e-460e12fa1e" accessType="1" />
+    <element xsi:type="archimate:AccessRelationship" id="r-c7984598d2" source="e-0411965d25" target="e-460e12fa1e" accessType="1" />
+    <element xsi:type="archimate:ServingRelationship" name="objects prefixed ARIA_PROVIDER_TEST" id="r-b0b0bd17ce" source="e-bd8b5a00a7" target="e-0411965d25" />
+  </folder>
+  <folder name="Views" id="f-diagrams" type="diagrams">
+    <element xsi:type="archimate:ArchimateDiagramModel" name="Where a request goes" id="v-04762e8f50">
+      <documentation>One client per host. vco/ paths go to a standalone Orchestrator when one is configured; every other path, vro/ included, goes to host. One access token authenticates on both.</documentation>
+      <child xsi:type="archimate:DiagramObject" id="d-cf50ca5173" targetConnections="c-c8154abb21" archimateElement="e-55b558c7ef">
+        <bounds x="40" y="40" width="180" height="60" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-729b5f2cbc" targetConnections="c-6cad75492d c-a03c5d9adb c-9d6c8db9bd c-0a07bdf61c" archimateElement="e-62608e08ad">
+        <bounds x="300" y="40" width="180" height="60" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-c8154abb21" source="d-729b5f2cbc" target="d-cf50ca5173" archimateRelationship="r-b40dcaf9fb" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-0f6489cccd" source="d-729b5f2cbc" target="d-5f3ea6d4f7" archimateRelationship="r-f8d579a91e" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-0d1e31e11f" source="d-729b5f2cbc" target="d-8c2ee703b9" archimateRelationship="r-34af4e522f" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-5f3ea6d4f7" targetConnections="c-0f6489cccd" archimateElement="e-2af72f100c">
+        <bounds x="300" y="160" width="180" height="60" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-1003ff0c1e" archimateElement="e-c24bf3ec3d">
+        <bounds x="580" y="40" width="180" height="60" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-6cad75492d" source="d-1003ff0c1e" target="d-729b5f2cbc" archimateRelationship="r-70e435a22a" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-b5b192052d" archimateElement="e-b33f51c985">
+        <bounds x="580" y="140" width="180" height="60" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-a03c5d9adb" source="d-b5b192052d" target="d-729b5f2cbc" archimateRelationship="r-02ecb51c91" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-c48186ce42" archimateElement="e-6030aaa29b">
+        <bounds x="580" y="240" width="180" height="60" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-9d6c8db9bd" source="d-c48186ce42" target="d-729b5f2cbc" archimateRelationship="r-dd717f3ca0" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-8ec41dedf4" archimateElement="e-4153201319">
+        <bounds x="300" y="280" width="180" height="60" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-0a07bdf61c" source="d-8ec41dedf4" target="d-729b5f2cbc" archimateRelationship="r-f13ff6c5e8" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-8c2ee703b9" targetConnections="c-37bec9951f c-2811bd24d8 c-0d1e31e11f" archimateElement="e-94a08da1fe">
+        <bounds x="40" y="280" width="180" height="60" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-409579a6ba" archimateElement="e-b4ca057d97">
+        <bounds x="40" y="400" width="180" height="60" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-37bec9951f" source="d-409579a6ba" target="d-8c2ee703b9" archimateRelationship="r-6d905540f2" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-d5627b0de7" archimateElement="e-11efb111e5">
+        <bounds x="300" y="400" width="180" height="60" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-2811bd24d8" source="d-d5627b0de7" target="d-8c2ee703b9" archimateRelationship="r-8c55fc7695" />
+      </child>
+    </element>
+    <element xsi:type="archimate:ArchimateDiagramModel" name="Plan a write-only value" id="v-9f16509a25">
+      <documentation>The value never reaches the plan. Its checksum does, and a difference turns the plan into an update.</documentation>
+      <child xsi:type="archimate:DiagramObject" id="d-68a3ad27f9" archimateElement="e-dda304dd05">
+        <bounds x="40" y="40" width="180" height="60" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-da62c77b74" source="d-68a3ad27f9" target="d-24fb74caa3" archimateRelationship="r-9841ae7894" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-24fb74caa3" targetConnections="c-da62c77b74" archimateElement="e-b5f9ae734e">
+        <bounds x="240" y="40" width="180" height="60" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-bee8798593" source="d-24fb74caa3" target="d-05bd357dc4" archimateRelationship="r-4126c027dc" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-05bd357dc4" targetConnections="c-bee8798593" archimateElement="e-23419c8143">
+        <bounds x="472" y="60" width="15" height="15" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-ee19b6166b" source="d-05bd357dc4" target="d-0b3ec88c35" archimateRelationship="r-04ff587187" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-c65a5c3ff9" source="d-05bd357dc4" target="d-69235ee67c" archimateRelationship="r-0ea119f470" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-0b3ec88c35" targetConnections="c-ee19b6166b c-2e03fd730f" archimateElement="e-da6e2990fc">
+        <bounds x="560" y="40" width="180" height="60" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-69235ee67c" targetConnections="c-c65a5c3ff9" archimateElement="e-26878349ee">
+        <bounds x="240" y="160" width="180" height="60" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-b603bb2b9d" source="d-69235ee67c" target="d-aca9ca04d6" archimateRelationship="r-853845686d" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-aa745683b9" source="d-69235ee67c" target="d-21818b6617" archimateRelationship="r-13e8ce26a3" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-195c523098" source="d-69235ee67c" target="d-d3fe30bf15" archimateRelationship="r-f5e8c33fe2" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-aca9ca04d6" targetConnections="c-b603bb2b9d" archimateElement="e-74896fd2ae">
+        <bounds x="472" y="180" width="15" height="15" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-2e03fd730f" source="d-aca9ca04d6" target="d-0b3ec88c35" archimateRelationship="r-663ee0841e" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-91c52232c3" source="d-aca9ca04d6" target="d-15fb2a5a21" archimateRelationship="r-68985adaf8" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-15fb2a5a21" targetConnections="c-91c52232c3" archimateElement="e-24d2bec2ab">
+        <bounds x="560" y="160" width="180" height="60" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-0dd641e97e" source="d-15fb2a5a21" target="d-51a45d575b" archimateRelationship="r-23af312520" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-51a45d575b" targetConnections="c-0dd641e97e" archimateElement="e-58a448d568">
+        <bounds x="560" y="280" width="180" height="60" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-7493c7fc16" source="d-51a45d575b" target="d-2b0e328d74" archimateRelationship="r-10934bbc1d" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-b6afa00077" source="d-51a45d575b" target="d-21818b6617" archimateRelationship="r-c0afcc8288" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-2b0e328d74" targetConnections="c-7493c7fc16" archimateElement="e-1a1bd02080">
+        <bounds x="300" y="280" width="180" height="60" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-2d7701c61f" source="d-2b0e328d74" target="d-d3fe30bf15" archimateRelationship="r-203c6302db" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-21818b6617" targetConnections="c-aa745683b9 c-b6afa00077" archimateElement="e-24916c3f8c">
+        <bounds x="40" y="160" width="180" height="60" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-d3fe30bf15" targetConnections="c-195c523098 c-2d7701c61f" archimateElement="e-d105795de2">
+        <bounds x="40" y="280" width="180" height="60" />
+      </child>
+    </element>
+    <element xsi:type="archimate:ArchimateDiagramModel" name="Detect a write outside of Terraform" id="v-04ca8bc138">
+      <documentation>A date the platform returns, compared with the one read after the last write of Terraform.</documentation>
+      <child xsi:type="archimate:DiagramObject" id="d-4b241ac17d" archimateElement="e-596983d949">
+        <bounds x="40" y="40" width="180" height="60" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-f249e356bc" source="d-4b241ac17d" target="d-2efb828256" archimateRelationship="r-da0f5a48c9" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-2efb828256" targetConnections="c-f249e356bc c-5aee6c2941" archimateElement="e-6407b4b84a">
+        <bounds x="240" y="40" width="180" height="60" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-ce9a9ab954" source="d-2efb828256" target="d-ba4a54ae57" archimateRelationship="r-d984fae9a6" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-17eb3436af" archimateElement="e-e517106beb">
+        <bounds x="240" y="160" width="180" height="60" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-5aee6c2941" source="d-17eb3436af" target="d-2efb828256" archimateRelationship="r-20cbdc49ea" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-ba4a54ae57" targetConnections="c-ce9a9ab954" archimateElement="e-c1ec613ee2">
+        <bounds x="460" y="40" width="180" height="60" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-c15fd3b770" source="d-ba4a54ae57" target="d-f058085858" archimateRelationship="r-6880694974" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-95195f31d0" source="d-ba4a54ae57" target="d-36976b20d3" archimateRelationship="r-25c07f5243" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-f058085858" targetConnections="c-c15fd3b770" archimateElement="e-fbdf296632">
+        <bounds x="460" y="160" width="180" height="60" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-36976b20d3" targetConnections="c-95195f31d0" archimateElement="e-58bf98920d">
+        <bounds x="692" y="60" width="15" height="15" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-67edf033f9" source="d-36976b20d3" target="d-aa4d92e8e2" archimateRelationship="r-55a3bc3ae4" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-18facea7de" source="d-36976b20d3" target="d-9cfc9980de" archimateRelationship="r-cf5e3bf91b" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-aa4d92e8e2" targetConnections="c-67edf033f9" archimateElement="e-db405fecee">
+        <bounds x="780" y="40" width="180" height="60" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-217df6d197" source="d-aa4d92e8e2" target="d-4fda811417" archimateRelationship="r-01d3f9948b" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-ad05652c13" source="d-aa4d92e8e2" target="d-c0f067ccf5" archimateRelationship="r-99e11ffd84" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-9cfc9980de" targetConnections="c-18facea7de" archimateElement="e-406e7d1f4b">
+        <bounds x="780" y="160" width="180" height="60" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-4fda811417" targetConnections="c-217df6d197" archimateElement="e-cf9320ccd6">
+        <bounds x="1000" y="160" width="180" height="60" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-c0f067ccf5" targetConnections="c-ad05652c13" archimateElement="e-47936d017f">
+        <bounds x="1000" y="40" width="180" height="60" />
+      </child>
+    </element>
+    <element xsi:type="archimate:ArchimateDiagramModel" name="Destroy an icon or a tag" id="v-dec46a6352">
+      <documentation>keep_on_destroy removes the resource from the state and sends no request.</documentation>
+      <child xsi:type="archimate:DiagramObject" id="d-6ad24c6528" archimateElement="e-58883328c3">
+        <bounds x="40" y="100" width="180" height="60" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-d3771dbe6b" source="d-6ad24c6528" target="d-cb62dec0f1" archimateRelationship="r-4c9479f893" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-90f09df67d" source="d-6ad24c6528" target="d-3414dd73dc" archimateRelationship="r-54fa2a8a00" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-cb62dec0f1" targetConnections="c-d3771dbe6b" archimateElement="e-32cd8e97b1">
+        <bounds x="272" y="120" width="15" height="15" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-9c7190484c" source="d-cb62dec0f1" target="d-3f8ffd417f" archimateRelationship="r-e3acb8a3dd" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-3bb0a47b70" source="d-cb62dec0f1" target="d-2faa40d44a" archimateRelationship="r-ebf4c76451" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-3414dd73dc" targetConnections="c-90f09df67d" archimateElement="e-fe547ac33e">
+        <bounds x="220" y="220" width="180" height="60" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-3f8ffd417f" targetConnections="c-9c7190484c" archimateElement="e-9e9a37f1bf">
+        <bounds x="380" y="40" width="180" height="60" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-f8feb767a8" source="d-3f8ffd417f" target="d-dbee7db975" archimateRelationship="r-4babcf626e" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-dbee7db975" targetConnections="c-f8feb767a8" archimateElement="e-7f6f688035">
+        <bounds x="620" y="40" width="180" height="60" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-2faa40d44a" targetConnections="c-3bb0a47b70" archimateElement="e-0e7860e128">
+        <bounds x="380" y="160" width="180" height="60" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-d85d299e80" source="d-2faa40d44a" target="d-77fe24e213" archimateRelationship="r-795b6df811" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-77fe24e213" targetConnections="c-d85d299e80 c-d3a863565c" archimateElement="e-05c0c65c76">
+        <bounds x="620" y="160" width="180" height="60" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-d5c9acd1ce" source="d-77fe24e213" target="d-31df57e668" archimateRelationship="r-4134c264bd" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-31df57e668" targetConnections="c-d5c9acd1ce" archimateElement="e-948e646767">
+        <bounds x="860" y="160" width="180" height="60" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-5ea1049146" archimateElement="e-4940b5b2fb">
+        <bounds x="620" y="280" width="180" height="60" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-d3a863565c" source="d-5ea1049146" target="d-77fe24e213" archimateRelationship="r-3f39bfa5a6" />
+      </child>
+    </element>
+    <element xsi:type="archimate:ArchimateDiagramModel" name="Walk a listing" id="v-71ec830bee">
+      <documentation>One walk for the three shapes. The shape comes from the first reply, the offset from the entries received.</documentation>
+      <child xsi:type="archimate:DiagramObject" id="d-dff6b78eec" archimateElement="e-41dd277764">
+        <bounds x="40" y="40" width="180" height="60" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-1260557c35" source="d-dff6b78eec" target="d-485fb0e222" archimateRelationship="r-1ad8ece9c6" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-485fb0e222" targetConnections="c-1260557c35" archimateElement="e-4cf4e13fab">
+        <bounds x="240" y="40" width="180" height="60" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-f422e70f8b" source="d-485fb0e222" target="d-aa2f7131f6" archimateRelationship="r-1a7f6effba" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-6d07cfe6bb" source="d-485fb0e222" target="d-9053204087" archimateRelationship="r-e50b328091" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-9053204087" targetConnections="c-6d07cfe6bb c-6dc3a024f2" archimateElement="e-9376bca431">
+        <bounds x="860" y="40" width="180" height="60" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-aa2f7131f6" targetConnections="c-f422e70f8b" archimateElement="e-cc9b5326e7">
+        <bounds x="240" y="180" width="180" height="60" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-6a5dc2d51b" source="d-aa2f7131f6" target="d-f5020818e4" archimateRelationship="r-f69e9f9752" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-f5020818e4" targetConnections="c-6a5dc2d51b" archimateElement="e-7605f33620">
+        <bounds x="472" y="200" width="15" height="15" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-61046196d3" source="d-f5020818e4" target="d-2c6d4ce25d" archimateRelationship="r-09ca1a48da" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-5a565cd682" source="d-f5020818e4" target="d-324731f3cb" archimateRelationship="r-d0d2468619" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-2c6d4ce25d" targetConnections="c-61046196d3" archimateElement="e-c5ecadccab">
+        <bounds x="560" y="280" width="180" height="60" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-a921b80f46" source="d-2c6d4ce25d" target="d-324731f3cb" archimateRelationship="r-dee89d79eb" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-324731f3cb" targetConnections="c-5a565cd682 c-a921b80f46 c-246284cd26 c-1267c24de1" archimateElement="e-4f39b02df7">
+        <bounds x="560" y="180" width="180" height="60" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-81a90d280c" source="d-324731f3cb" target="d-9f1d6c94db" archimateRelationship="r-e22516984c" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-9f1d6c94db" targetConnections="c-81a90d280c" archimateElement="e-d783b62ad4">
+        <bounds x="792" y="200" width="15" height="15" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-246284cd26" source="d-9f1d6c94db" target="d-324731f3cb" archimateRelationship="r-fabdbca50f" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-f43eb0a638" source="d-9f1d6c94db" target="d-d57d5d54b9" archimateRelationship="r-aaba79fcdf" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-6dc3a024f2" source="d-9f1d6c94db" target="d-9053204087" archimateRelationship="r-e16c853b10" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-d57d5d54b9" targetConnections="c-f43eb0a638" archimateElement="e-69aa898f7a">
+        <bounds x="860" y="300" width="180" height="60" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-a4479bafa7" archimateElement="e-3be54a0b19">
+        <bounds x="560" y="400" width="180" height="60" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-1267c24de1" source="d-a4479bafa7" target="d-324731f3cb" archimateRelationship="r-555a7db1ae" />
+      </child>
+    </element>
+    <element xsi:type="archimate:ArchimateDiagramModel" name="Test layers" id="v-a3eeaa43ac">
+      <documentation>Unit tests run in process against a fake API; acceptance tests, fixtures and cleanup run against a live instance.</documentation>
+      <child xsi:type="archimate:DiagramObject" id="d-70fe130282" archimateElement="e-29b00e0a47">
+        <bounds x="40" y="40" width="180" height="60" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-07c9bf2d34" source="d-70fe130282" target="d-6f2643a76b" archimateRelationship="r-f4914112f4" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-622c9df5b0" archimateElement="e-5e2ab52916">
+        <bounds x="40" y="160" width="180" height="60" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-41061cdfd6" source="d-622c9df5b0" target="d-6f2643a76b" archimateRelationship="r-5a4a11f2fc" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-6f2643a76b" targetConnections="c-07c9bf2d34 c-41061cdfd6 c-6b1ed913e8 c-da03777963 c-865e0cb2ed" archimateElement="e-a78b202492">
+        <bounds x="300" y="100" width="180" height="60" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-f5f86a5442" archimateElement="e-975366762b">
+        <bounds x="560" y="40" width="180" height="60" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-6b1ed913e8" source="d-f5f86a5442" target="d-6f2643a76b" archimateRelationship="r-98b4224778" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-6f95ef9a01" source="d-f5f86a5442" target="d-295003e87c" archimateRelationship="r-aae7344c95" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-1110850508" archimateElement="e-4929b3b071">
+        <bounds x="560" y="160" width="180" height="60" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-865e0cb2ed" source="d-1110850508" target="d-6f2643a76b" archimateRelationship="r-de4ef0e501" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-d3df8e8704" source="d-1110850508" target="d-295003e87c" archimateRelationship="r-ef0524bbe2" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-295003e87c" targetConnections="c-d3df8e8704 c-6f95ef9a01 c-d50b08bb96" archimateElement="e-460e12fa1e">
+        <bounds x="820" y="100" width="180" height="60" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-c2748718a5" archimateElement="e-bd8b5a00a7">
+        <bounds x="300" y="300" width="180" height="60" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-da03777963" source="d-c2748718a5" target="d-6f2643a76b" archimateRelationship="r-01b71fa5ac" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-b342ddfb5a" source="d-c2748718a5" target="d-252280e638" archimateRelationship="r-b0b0bd17ce" />
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="d-252280e638" targetConnections="c-b342ddfb5a" archimateElement="e-0411965d25">
+        <bounds x="820" y="300" width="180" height="60" />
+        <sourceConnection xsi:type="archimate:Connection" id="c-d50b08bb96" source="d-252280e638" target="d-295003e87c" archimateRelationship="r-c7984598d2" />
+      </child>
+    </element>
+  </folder>
+</archimate:model>

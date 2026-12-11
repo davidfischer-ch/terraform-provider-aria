@@ -1,0 +1,18 @@
+# A write whose reply cannot fill the state: the object is read back before the state is saved.
+
+shape: sequence_diagram
+
+tf: Terraform
+res: Resource
+api: Endpoint
+
+tf -> res: "Create or Update, with the plan"
+res -> api: "POST, PUT or PATCH the object"
+api -> res: "2xx: empty, partial, masked or rounded" {style.stroke-dash: 3}
+res -> api: GET the object
+api -> res: "the object, as every later read returns it" {style.stroke-dash: 3}
+res -> tf: "state from the GET" {style.stroke-dash: 3}
+tf -> res: "Read, before the next plan"
+res -> api: GET the object
+api -> res: the same object {style.stroke-dash: 3}
+res -> tf: "state unchanged: no diff" {style.stroke-dash: 3}

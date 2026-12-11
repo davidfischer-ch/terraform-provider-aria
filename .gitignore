@@ -27,6 +27,9 @@ website/node_modules
 
 website/vendor
 
+# Behind-the-scenes site (mkdocs build)
+/site/
+
 # Acceptance tests setup (tests/setup) is applied against a live instance
 *.tfvars
 tests/setup/env.sh

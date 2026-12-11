@@ -1,0 +1,23 @@
+# A catalog source written with wait_imported: the import is polled, and triggered again on an error the next refresh of the integration repairs.
+
+shape: sequence_diagram
+
+tf: Terraform
+res: aria_catalog_source
+api: catalog
+
+tf -> res: Create
+res -> api: POST the source
+api -> res: "201, import started" {style.stroke-dash: 3}
+res -> tf: state saved {style.stroke-dash: 3}
+
+polling: "every 30 s, 30 times at most" {
+  res -> api: GET the source
+  api -> res: "lastImportStartedAt, lastImportCompletedAt, lastImportErrors" {style.stroke-dash: 3}
+  res."importing: poll again"
+  res."Error downloading catalog item: POST the source again, poll again"
+  res."other errors: report them, stop"
+  res."no error: stop"
+}
+
+res -> tf: "state saved, errors or timeout as diagnostics" {style.stroke-dash: 3}

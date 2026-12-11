@@ -60,6 +60,14 @@ To generate or update documentation, run `make docs`.
 To format the code run `make fmt`.
 To do both in one step, run `make tidy`.
 
+How each resource maps Terraform's lifecycle onto the platform's APIs (locks, retries, waits, read
+after write, write-only values) is explained in [Behind the scenes](design/index.md), a MkDocs site:
+
+```shell
+pip install -r requirements.docs.txt
+mkdocs serve
+```
+
 ### Pre-push checks
 
 `make check` runs the same steps as the CI **Tests** workflow (build, vet, lint, generate, unit
