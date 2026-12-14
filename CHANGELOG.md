@@ -1,6 +1,20 @@
 # Changelog
 
 
+## Release v0.9.3 (2026-12-14)
+
+Diff: https://github.com/davidfischer-ch/terraform-provider-aria/compare/v0.9.2...v0.9.3
+
+### Features
+
+Docs:
+
+* Add a behind-the-scenes MkDocs site explaining how the provider maps Terraform's lifecycle onto the Aria APIs
+    * Architecture chapters: relations and locks, convergence, read-after-write, write-only values, listings, API workarounds, the HTTP client, and Terraform modelling
+* Add registry guides on waits and retries, custom resources and their day-2 actions, shared and kept objects, and write-only values
+* Deploy the site (with rendered diagrams) to GitHub Pages
+
+
 ## Release v0.9.2 (2026-12-11)
 
 Diff: https://github.com/davidfischer-ch/terraform-provider-aria/compare/v0.9.1...v0.9.2
